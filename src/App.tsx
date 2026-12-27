@@ -1,0 +1,801 @@
+import { useCallback, useEffect, useState } from 'react';
+import { apiRequest, createOfficeWebSocket, setAuthToken, setSecurityHandlers } from './api.ts';
+import { AccountPanel } from './components/AccountPanel.tsx';
+import { AdminModule } from './components/AdminModule.tsx';
+import { AndroidAppModule } from './components/AndroidAppModule.tsx';
+import { ChatModule } from './components/ChatModule.tsx';
+import { DashboardHome } from './components/DashboardHome.tsx';
+import { FloatingChatWidgets } from './components/FloatingChatWidgets.tsx';
+import { InternalRequestsModule } from './components/InternalRequestsModule.tsx';
+import { InventoryModule } from './components/InventoryModule.tsx';
+import { ItSupportUnlockPanel } from './components/ItSupportUnlockPanel.tsx';
+import { LockedAccountScreen } from './components/LockedAccountScreen.tsx';
+import { LoginView } from './components/LoginView.tsx';
+import { NewsPortalAdminModule, NewsPortalDisplay } from './components/NewsPortalModule.tsx';
+import { QueueDisplayBoard, QueueTicketView, QueuingModule } from './components/QueuingModule.tsx';
+import {
+  SafeImage,
+  speakVoicePhrase,
+  ToastBanner,
+  Tooltip,
+  UserAvatar,
+} from './components/UiPrimitives.tsx';
+import { VisitorKiosk } from './components/VisitorKiosk.tsx';
+import { WalkInModule } from './components/WalkInModule.tsx';
+import type {
+  AccountType,
+  AppNotification,
+  ChatMessage,
+  ChatUnreadSummary,
+  CompanySettings,
+  EffectivePermissions,
+  UserPublic,
+} from './types.ts';
+import { formatServerDateTime } from './utils/officeLogic.ts';
+
+type PublicMode = 'none' | 'kiosk' | 'queue-display' | 'queue-ticket' | 'portal' | 'it-unlock';
+type NavTab =
+  | 'dashboard'
+  | 'walkIn'
+  | 'queuing'
+  | 'newsPortal'
+  | 'inventory'
+  | 'requests'
+  | 'chat'
+  | 'androidApp'
+  | 'account'
+  | 'admin';
+
+function detectInitialMode(): { mode: PublicMode; stationId: string } {
+  if (typeof window === 'undefined') return { mode: 'none', stationId: '' };
+  if (window.location.hash === '#it-unlock' || window.location.pathname === '/it-support-unlock') {
+    return { mode: 'it-unlock', stationId: '' };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const mode = params.get('mode');
+  if (mode === 'kiosk') return { mode: 'kiosk', stationId: '' };
+  if (mode === 'queue-display') return { mode: 'queue-display', stationId: '' };
+  if (mode === 'portal') return { mode: 'portal', stationId: '' };
+  if (mode === 'queue-ticket') {
+    return { mode: 'queue-ticket', stationId: params.get('station') || '' };
+  }
+  return { mode: 'none', stationId: '' };
+}
+
+export default function App() {
+  const initial = detectInitialMode();
+  const [publicMode, setPublicMode] = useState<PublicMode>(initial.mode);
+  const [ticketStationId, setTicketStationId] = useState<string>(initial.stationId);
+
+  const [token, setToken] = useState<string | null>(null);
+  const [user, setUser] = useState<UserPublic | null>(null);
+  const [permissions, setPermissions] = useState<EffectivePermissions | null>(null);
+  const [_accountTypes, setAccountTypes] = useState<AccountType[]>([]);
+  const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
+  const [allUsers, setAllUsers] = useState<UserPublic[]>([]);
+  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [lockedState, setLockedState] = useState<{ message: string; driftSeconds?: number } | null>(
+    null,
+  );
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [incomingChat, setIncomingChat] = useState<ChatMessage | null>(null);
+  const [chatUnread, setChatUnread] = useState<ChatUnreadSummary>({
+    unreadByChannel: {},
+    lastReadByChannel: {},
+    latestByChannel: {},
+    totalUnread: 0,
+  });
+  const [refreshSignal, setRefreshSignal] = useState(0);
+  const [focusRequestId, setFocusRequestId] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    id: number;
+    tone: 'success' | 'error' | 'warning' | 'info';
+    message: string;
+    onClick?: () => void;
+  } | null>(null);
+
+  const notifyToast = useCallback(
+    (tone: 'success' | 'error' | 'warning' | 'info', message: string, onClick?: () => void) => {
+      setToast({ id: Date.now() + Math.random(), tone, message, onClick });
+    },
+    [],
+  );
+
+  // Global secret shortcut: Ctrl+Shift+U / Cmd+Shift+U opens IT Support Unlock Panel
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'u') {
+        e.preventDefault();
+        setPublicMode('it-unlock');
+      }
+    };
+    const onHashChange = () => {
+      if (window.location.hash === '#it-unlock') {
+        setPublicMode('it-unlock');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('hashchange', onHashChange);
+    };
+  }, []);
+
+  // Load public branding for login header
+  useEffect(() => {
+    void apiRequest<{ companySettings: CompanySettings }>('/api/public/overview', {}, null)
+      .then((res) => setCompanySettings(res.companySettings))
+      .catch(() => {});
+  }, []);
+
+  // Wire global lockout & unauthorized handlers
+  useEffect(() => {
+    setSecurityHandlers({
+      onLocked: (message, driftSeconds) => {
+        setAuthToken(null);
+        setToken(null);
+        setUser(null);
+        setLockedState({ message, driftSeconds });
+      },
+      onUnauthorized: () => {
+        setAuthToken(null);
+        setToken(null);
+        setUser(null);
+      },
+    });
+  }, []);
+
+  const loadDirectoryAndNotifications = useCallback(async () => {
+    if (!token) return;
+    try {
+      const [dir, ntf, unreadSummary] = await Promise.all([
+        apiRequest<{ users: UserPublic[]; accountTypes: AccountType[] }>('/api/users/directory'),
+        apiRequest<{ notifications: AppNotification[] }>('/api/notifications'),
+        apiRequest<ChatUnreadSummary>('/api/chat/unread'),
+      ]);
+      setAllUsers(dir.users);
+      setAccountTypes(dir.accountTypes);
+      setNotifications(ntf.notifications);
+      if (unreadSummary) setChatUnread(unreadSummary);
+    } catch {
+      // Handled globally by apiRequest
+    }
+  }, [token]);
+
+  const markChatChannelRead = useCallback(
+    (channelId: string) => {
+      if (!token) return;
+      setChatUnread((prev) => {
+        const channelCount = prev.unreadByChannel[channelId] || 0;
+        if (channelCount === 0) return prev;
+        const nextByChannel = { ...prev.unreadByChannel };
+        delete nextByChannel[channelId];
+        return {
+          ...prev,
+          unreadByChannel: nextByChannel,
+          totalUnread: Math.max(0, prev.totalUnread - channelCount),
+        };
+      });
+      void apiRequest<ChatUnreadSummary>('/api/chat/read', {
+        method: 'POST',
+        body: JSON.stringify({ channelId }),
+      })
+        .then((res) => {
+          setChatUnread({
+            unreadByChannel: res.unreadByChannel || {},
+            lastReadByChannel: res.lastReadByChannel || {},
+            latestByChannel: res.latestByChannel || {},
+            totalUnread: res.totalUnread || 0,
+          });
+        })
+        .catch(() => {});
+    },
+    [token],
+  );
+
+  useEffect(() => {
+    if (!token || !user) return;
+    void loadDirectoryAndNotifications();
+
+    const ws = createOfficeWebSocket(token, (event, payload) => {
+      if (event === 'notification:new') {
+        const note = payload as AppNotification;
+        setNotifications((prev) => [note, ...prev].slice(0, 60));
+        if (note.voicePhrase && voiceEnabled) {
+          speakVoicePhrase(note.voicePhrase);
+        }
+        notifyToast('info', note.title, () => {
+          if (note.targetModule) {
+            setActiveTab(note.targetModule as NavTab);
+          }
+        });
+      } else if (event === 'chat:message') {
+        const msg = payload as ChatMessage;
+        setIncomingChat(msg);
+        setChatUnread((prev) => {
+          const isIncoming = msg.senderId !== user.id;
+          const nextByChannel = { ...prev.unreadByChannel };
+          if (isIncoming) {
+            nextByChannel[msg.channelId] = (nextByChannel[msg.channelId] || 0) + 1;
+          }
+          return {
+            ...prev,
+            unreadByChannel: nextByChannel,
+            latestByChannel: {
+              ...prev.latestByChannel,
+              [msg.channelId]: {
+                content: msg.content,
+                senderId: msg.senderId,
+                senderName: msg.senderName,
+                createdAt: msg.createdAt,
+              },
+            },
+            totalUnread: isIncoming ? prev.totalUnread + 1 : prev.totalUnread,
+          };
+        });
+      } else if (event === 'chat:read') {
+        void apiRequest<ChatUnreadSummary>('/api/chat/unread')
+          .then((res) => {
+            if (res) setChatUnread(res);
+          })
+          .catch(() => {});
+      } else if (
+        event === 'walkin:created' ||
+        event === 'walkin:updated' ||
+        event === 'queue:updated' ||
+        event === 'inventory:updated' ||
+        event === 'android:updated' ||
+        event === 'request:updated' ||
+        event === 'agencies:updated' ||
+        event === 'certificate:updated'
+      ) {
+        setRefreshSignal((s) => s + 1);
+      } else if (event === 'user:updated') {
+        const p = payload as { user?: UserPublic };
+        if (p?.user) {
+          setAllUsers((prev) => prev.map((u) => (u.id === p.user!.id ? p.user! : u)));
+          setUser((curr) => (curr && curr.id === p.user!.id ? p.user! : curr));
+        }
+      } else if (event === 'portal:updated') {
+        const p = payload as { companySettings?: CompanySettings };
+        if (p?.companySettings) setCompanySettings(p.companySettings);
+      } else if (event === 'user:locked') {
+        const p = payload as { reason?: string; driftSeconds?: number };
+        setAuthToken(null);
+        setToken(null);
+        setUser(null);
+        setLockedState({
+          message: p?.reason || 'Account locked. Please contact IT Support to unlock.',
+          driftSeconds: p?.driftSeconds,
+        });
+      }
+    });
+
+    // Periodic authoritative clock check every 60 seconds
+    const heartbeat = setInterval(() => {
+      void apiRequest('/api/auth/heartbeat', { method: 'POST' }).catch(() => {});
+    }, 60_000);
+
+    return () => {
+      ws.close();
+      clearInterval(heartbeat);
+    };
+  }, [token, user, voiceEnabled, loadDirectoryAndNotifications, notifyToast]);
+
+  async function handleLogout() {
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore logout network error
+    }
+    setAuthToken(null);
+    setToken(null);
+    setUser(null);
+    setPermissions(null);
+    setActiveTab('dashboard');
+  }
+
+  async function handleNotificationClick(note: AppNotification) {
+    if (!note.read) {
+      await apiRequest(`/api/notifications/${note.id}/read`, { method: 'POST' }).catch(() => {});
+      setNotifications((prev) => prev.map((n) => (n.id === note.id ? { ...n, read: true } : n)));
+    }
+    if (note.targetModule) {
+      setActiveTab(note.targetModule as NavTab);
+    }
+    setNotifOpen(false);
+  }
+
+  async function handleMarkAllRead() {
+    await apiRequest('/api/notifications/read-all', { method: 'POST' }).catch(() => {});
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  }
+
+  function exitPublicMode() {
+    if (window.location.hash === '#it-unlock') {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    if (window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    setPublicMode('none');
+    setTicketStationId('');
+  }
+
+  // Dedicated standalone modes
+  if (publicMode === 'it-unlock') {
+    return <ItSupportUnlockPanel onClose={exitPublicMode} />;
+  }
+  if (publicMode === 'kiosk') {
+    return <VisitorKiosk onBack={exitPublicMode} />;
+  }
+  if (publicMode === 'queue-display') {
+    return <QueueDisplayBoard onBack={exitPublicMode} />;
+  }
+  if (publicMode === 'queue-ticket' && ticketStationId) {
+    return <QueueTicketView stationId={ticketStationId} onBack={exitPublicMode} />;
+  }
+  if (publicMode === 'portal') {
+    return <NewsPortalDisplay onBack={exitPublicMode} />;
+  }
+
+  if (lockedState) {
+    return (
+      <LockedAccountScreen
+        message={lockedState.message}
+        driftSeconds={lockedState.driftSeconds}
+        onBackToLogin={() => setLockedState(null)}
+      />
+    );
+  }
+
+  if (!token || !user || !permissions) {
+    return (
+      <LoginView
+        companySettings={companySettings}
+        onOpenPublicMode={(m) => setPublicMode(m)}
+        onLoginSuccess={(data) => {
+          setAuthToken(data.token);
+          setToken(data.token);
+          setUser(data.user);
+          setPermissions(data.permissions);
+          setAccountTypes(data.accountTypes);
+          setCompanySettings(data.companySettings);
+          setActiveTab('dashboard');
+        }}
+      />
+    );
+  }
+
+  const navItems: Array<{
+    id: NavTab;
+    label: string;
+    icon: string;
+    visible: boolean;
+    group?: string;
+  }> = [
+    { id: 'dashboard', label: 'Overview', icon: 'fa-chart-simple', visible: true },
+    {
+      id: 'walkIn',
+      label: 'Walk-In Clients',
+      icon: 'fa-person-walking-arrow-right',
+      visible: permissions.isSuperAdmin || permissions.modules.walkIn.access,
+      group: 'Client Management',
+    },
+    {
+      id: 'queuing',
+      label: 'Number Queuing',
+      icon: 'fa-ticket',
+      visible: permissions.isSuperAdmin || permissions.modules.queuing.access,
+      group: 'Client Management',
+    },
+    {
+      id: 'newsPortal',
+      label: 'News Portal',
+      icon: 'fa-tv',
+      visible: permissions.isSuperAdmin || permissions.modules.newsPortal.access,
+      group: 'Client Management',
+    },
+    {
+      id: 'inventory',
+      label: 'Supply Inventory',
+      icon: 'fa-boxes-stacked',
+      visible: permissions.isSuperAdmin || permissions.modules.inventory.access,
+      group: 'Internal Management',
+    },
+    {
+      id: 'requests',
+      label: 'Internal Requests',
+      icon: 'fa-paper-plane',
+      visible: true,
+      group: 'Internal Management',
+    },
+    {
+      id: 'chat',
+      label: 'Chat & Notices',
+      icon: 'fa-comments',
+      visible: true,
+      group: 'Internal Management',
+    },
+    {
+      id: 'androidApp',
+      label: 'Android App',
+      icon: 'fa-mobile-screen-button',
+      visible: true,
+      group: 'Account Management',
+    },
+    {
+      id: 'account',
+      label: 'My Account',
+      icon: 'fa-circle-user',
+      visible: true,
+      group: 'Account Management',
+    },
+    {
+      id: 'admin',
+      label: 'Admin Panel',
+      icon: 'fa-user-shield',
+      visible: permissions.isSuperAdmin,
+      group: 'Account Management',
+    },
+  ];
+
+  const navGroups = ['Client Management', 'Internal Management', 'Account Management'];
+  const overviewItem = navItems.find((i) => i.id === 'dashboard');
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  return (
+    <div className="min-h-screen bg-[#F4F6F9] flex">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden no-print"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-slate-950 text-slate-300 flex flex-col border-r border-slate-800 transition-transform duration-200 no-print ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <SafeImage
+              src={companySettings?.companyLogo || '/src/assets/images/office_emblem_logo_1798386252433.jpg'}
+              alt="Office logo"
+              className="w-8 h-8 rounded bg-white object-cover shrink-0"
+            />
+            <span className="font-semibold text-white text-[13px] leading-tight truncate">
+              {companySettings?.companyName || 'CivicDesk'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close navigation menu"
+            className="lg:hidden text-slate-400 hover:text-white"
+          >
+            <i className="fa-solid fa-xmark" aria-hidden="true" />
+          </button>
+        </div>
+
+        <nav className="flex-1 p-3 space-y-4 overflow-y-auto" aria-label="Main modules">
+          {overviewItem && overviewItem.visible && (
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab(overviewItem.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full min-h-[40px] px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-3 transition-colors whitespace-nowrap ${
+                  activeTab === overviewItem.id
+                    ? 'bg-blue-700 text-white'
+                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                }`}
+              >
+                <i className={`fa-solid ${overviewItem.icon} w-4 text-center text-xs`} aria-hidden="true" />
+                <span>{overviewItem.label}</span>
+              </button>
+            </div>
+          )}
+
+          {navGroups.map((groupName) => {
+            const items = navItems.filter(
+              (item) => 'group' in item && item.group === groupName && item.visible,
+            );
+            if (items.length === 0) return null;
+            return (
+              <div key={groupName} className="space-y-1">
+                <div className="px-3.5 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                  {groupName}
+                </div>
+                {items.map((item) => {
+                  const isChatUnread = item.id === 'chat' && chatUnread.totalUnread > 0;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`w-full min-h-[40px] px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-3 transition-colors whitespace-nowrap ${
+                        activeTab === item.id
+                          ? 'bg-blue-700 text-white'
+                          : isChatUnread
+                            ? 'bg-blue-950/70 text-white ring-1 ring-blue-500/50 hover:bg-blue-900/70'
+                            : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                      }`}
+                    >
+                      <i className={`fa-solid ${item.icon} w-4 text-center text-xs`} aria-hidden="true" />
+                      <span className="flex-1 text-left truncate">{item.label}</span>
+                      {isChatUnread && (
+                        <span
+                          aria-label={`${chatUnread.totalUnread} unread messages`}
+                          className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-mono font-bold tabular-nums inline-flex items-center justify-center shrink-0"
+                        >
+                          {chatUnread.totalUnread > 99 ? '99+' : chatUnread.totalUnread}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="p-3.5 border-t border-slate-800 flex flex-col gap-3 shrink-0 bg-slate-950">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('account');
+              setMobileMenuOpen(false);
+            }}
+            className="w-full flex items-center gap-3 text-left rounded-lg p-2 hover:bg-slate-800/80 transition-colors"
+          >
+            <UserAvatar
+              name={user.fullName}
+              avatarUrl={user.avatarUrl}
+              sizeClass="w-9 h-9 text-xs"
+              bgClass="bg-blue-700 text-white"
+            />
+            <div className="text-xs min-w-0 flex-1">
+              <div className="font-medium text-white truncate leading-snug">{user.fullName}</div>
+              <div className="text-slate-400 truncate leading-snug mt-0.5">{user.position}</div>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full min-h-[38px] px-3 py-2 text-xs font-medium text-slate-200 bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-lg flex items-center justify-center gap-2"
+          >
+            <i className="fa-solid fa-right-from-bracket" aria-hidden="true" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-4 no-print">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden w-9 h-9 rounded-lg border border-slate-200 text-slate-700 flex items-center justify-center"
+            >
+              <i className="fa-solid fa-bars" aria-hidden="true" />
+            </button>
+            <div className="text-sm font-medium text-slate-800 truncate">
+              {navItems.find((n) => n.id === activeTab)?.label || 'Workspace'}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Tooltip
+              content={voiceEnabled ? 'Voice alerts enabled (click to mute)' : 'Voice alerts muted (click to enable)'}
+              position="bottom"
+            >
+              <button
+                type="button"
+                onClick={() => setVoiceEnabled((v) => !v)}
+                aria-label={voiceEnabled ? 'Mute voice alerts' : 'Enable voice alerts'}
+                className={`h-9 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap ${
+                  voiceEnabled
+                    ? 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    : 'border-amber-300 bg-amber-50 text-amber-800'
+                }`}
+              >
+                <i
+                  className={`fa-solid ${voiceEnabled ? 'fa-volume-high' : 'fa-volume-xmark'}`}
+                  aria-hidden="true"
+                />
+                <span className="hidden sm:inline">{voiceEnabled ? 'Voice On' : 'Muted'}</span>
+              </button>
+            </Tooltip>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((v) => !v)}
+                aria-label={`Notifications (${unreadCount} unread)`}
+                className="h-9 px-3 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <i className="fa-solid fa-bell" aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span className="font-mono font-semibold text-blue-700 tabular-nums">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="fixed sm:absolute right-4 sm:right-0 top-14 sm:top-11 w-[calc(100vw-2rem)] sm:w-96 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden anim-panel-enter">
+                  <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-900">Notifications</span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="text-xs text-blue-700 hover:underline"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                    {notifications.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-xs text-slate-500">
+                        You are all caught up.
+                      </div>
+                    ) : (
+                      notifications.map((note) => (
+                        <button
+                          key={note.id}
+                          type="button"
+                          onClick={() => handleNotificationClick(note)}
+                          className={`w-full px-4 py-3 text-left hover:bg-slate-50 transition-colors ${
+                            note.read ? 'bg-white' : 'bg-blue-50/50'
+                          }`}
+                        >
+                          <div className="text-xs font-semibold text-slate-900">{note.title}</div>
+                          <div className="text-xs text-slate-600 mt-0.5 line-clamp-2">{note.body}</div>
+                          <div className="text-[11px] font-mono text-slate-400 mt-1 tabular-nums">
+                            {formatServerDateTime(note.createdAt)}
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-20 max-w-[1440px] w-full mx-auto">
+          <div key={activeTab} className="anim-view-enter">
+          {activeTab === 'dashboard' && (
+            <DashboardHome
+              userName={user.firstName}
+              permissions={permissions}
+              onNavigate={(tab) => setActiveTab(tab as NavTab)}
+              refreshSignal={refreshSignal}
+            />
+          )}
+          {activeTab === 'walkIn' && (
+            <WalkInModule
+              currentUser={user}
+              permissions={permissions}
+              allUsers={allUsers}
+              refreshSignal={refreshSignal}
+              onNotifyToast={notifyToast}
+            />
+          )}
+          {activeTab === 'queuing' && (
+            <QueuingModule
+              currentUser={user}
+              allUsers={allUsers}
+              permissions={permissions}
+              refreshSignal={refreshSignal}
+              onNotifyToast={notifyToast}
+            />
+          )}
+          {activeTab === 'newsPortal' && (
+            <NewsPortalAdminModule
+              onNotifyToast={notifyToast}
+              onSettingsUpdated={(s) => setCompanySettings(s)}
+            />
+          )}
+          {activeTab === 'inventory' && (
+            <InventoryModule
+              currentUser={user}
+              permissions={permissions}
+              refreshSignal={refreshSignal}
+              onNotifyToast={notifyToast}
+            />
+          )}
+          {activeTab === 'requests' && (
+            <InternalRequestsModule
+              currentUser={user}
+              permissions={permissions}
+              allUsers={allUsers}
+              refreshSignal={refreshSignal}
+              focusRequestId={focusRequestId}
+              onNotifyToast={notifyToast}
+            />
+          )}
+          {activeTab === 'chat' && (
+            <ChatModule
+              currentUser={user}
+              allUsers={allUsers}
+              incomingMessage={incomingChat}
+              chatUnread={chatUnread}
+              refreshSignal={refreshSignal}
+              onMarkChannelRead={markChatChannelRead}
+              onOpenRequest={(reqId) => {
+                setFocusRequestId(reqId);
+                setActiveTab('requests');
+              }}
+              onNotifyToast={notifyToast}
+            />
+          )}
+          {activeTab === 'androidApp' && (
+            <AndroidAppModule
+              permissions={permissions}
+              refreshSignal={refreshSignal}
+              onNotifyToast={notifyToast}
+            />
+          )}
+          {activeTab === 'account' && (
+            <AccountPanel
+              user={user}
+              refreshSignal={refreshSignal}
+              onUserUpdated={(next) => {
+                setUser(next);
+                setAllUsers((prev) => prev.map((u) => (u.id === next.id ? next : u)));
+              }}
+              onNotifyToast={notifyToast}
+            />
+          )}
+          {activeTab === 'admin' && permissions.isSuperAdmin && (
+            <AdminModule
+              onDirectoryChanged={() => void loadDirectoryAndNotifications()}
+              onSettingsUpdated={(s) => setCompanySettings(s)}
+              onNotifyToast={notifyToast}
+            />
+          )}
+          </div>
+        </main>
+      </div>
+
+      {activeTab !== 'chat' && (
+        <FloatingChatWidgets
+          currentUser={user}
+          allUsers={allUsers}
+          incomingMessage={incomingChat}
+          chatUnread={chatUnread}
+          refreshSignal={refreshSignal}
+          onMarkChannelRead={markChatChannelRead}
+          onOpenRequest={(reqId) => {
+            setFocusRequestId(reqId);
+            setActiveTab('requests');
+          }}
+          onNotifyToast={notifyToast}
+        />
+      )}
+
+      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+    </div>
+  );
+}

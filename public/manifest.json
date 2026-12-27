@@ -1,0 +1,23 @@
+{
+  "name": "CivicDesk Office Operations",
+  "short_name": "CivicDesk",
+  "description": "Civil Service Commission office operations suite for walk-in clients, queuing, supplies, internal requests, and staff chat.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#1D4ED8",
+  "icons": [
+    {
+      "src": "/assets/aistudio/images_310155cb.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/aistudio/images_310155cb.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

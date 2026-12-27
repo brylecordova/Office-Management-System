@@ -1,0 +1,6 @@
+{
+  "name": "CivicDesk Office Operations",
+  "description": "Integrated office operations platform featuring walk-in client management, printable certificates of appearance, QR-based client queuing, lobby news portal, supply inventory, real-time staff chat, and tamper-resistant audit logging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

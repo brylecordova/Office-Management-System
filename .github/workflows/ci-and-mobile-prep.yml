@@ -1,0 +1,46 @@
+name: CivicDesk CI and Mobile Push Readiness
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify-web-and-api:
+    name: Typecheck, Unit Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Run pure logic unit tests
+        run: npx tsx --test src/utils/officeLogic.test.ts
+
+      - name: Build production web bundle
+        run: npm run build
+
+  mobile-push-contract-check:
+    name: Verify Mobile Push Client Module
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Confirm mobile push client files exist
+        run: |
+          test -f mobile/README.md
+          test -f mobile/pushNotifications.ts
+          echo "Mobile push integration companion ready for EAS/Expo build."

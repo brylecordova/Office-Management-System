@@ -1,0 +1,1030 @@
+{
+  "meta": {
+    "version": 1,
+    "itSupportPasscodeHash": null,
+    "walkInSequence": 3,
+    "requestSequence": 3,
+    "seededAt": "2026-12-26T17:15:04.257Z"
+  },
+  "companySettings": {
+    "companyName": "CivicDesk Operations Office",
+    "companyLogo": "/src/assets/images/office_emblem_logo_1798386252433.jpg",
+    "portalLogoUrl": "",
+    "kioskBackgroundUrl": "/src/assets/images/portal_banner_welcome_1798386244432.jpg",
+    "marqueeItems": [
+      "Office hours are Monday to Friday, 8:00 AM to 5:00 PM with no noon break for priority services.",
+      "Please prepare one valid government-issued ID before proceeding to the Records or Cashier station.",
+      "Scan the QR code posted at your target station to receive your queue number directly on your phone.",
+      "Walk-in Certificates of Appearance are issued at the Front Desk upon transaction completion."
+    ],
+    "slideDurationSeconds": 9,
+    "voicePhraseTemplate": "Attention: a walk-in client is waiting for you at the front desk.",
+    "updatedAt": "2026-12-27T15:15:04.257Z"
+  },
+  "certificateTemplate": {
+    "logoUrl": "/src/assets/images/office_emblem_logo_1798386252433.jpg",
+    "agencyHeaderLine1": "Republic Civic Services",
+    "agencyHeaderLine2": "CivicDesk Operations Office",
+    "title": "CERTIFICATE OF APPEARANCE",
+    "subtitle": "Official Visitor Verification Record",
+    "bodyText": "This certifies that the above-named client personally appeared at this office on the date and time indicated below for official business transaction purposes.",
+    "officialName": "Daniel T. Mendoza",
+    "officialTitle": "Division Director",
+    "signatoryUserId": "usr_elena",
+    "signatoryName": "Elena R. Santos",
+    "signatoryTitle": "Lead Reception Officer",
+    "footerNote": "System-verified with tamper-resistant server timestamps. Alterations invalidate this document.",
+    "fields": [
+      {
+        "id": "logo",
+        "label": "Office Logo",
+        "xPercent": 50,
+        "yPercent": 14,
+        "fontSize": 14,
+        "visible": true,
+        "bold": false,
+        "align": "center"
+      },
+      {
+        "id": "headerLine1",
+        "label": "Header Line 1",
+        "xPercent": 50,
+        "yPercent": 23,
+        "fontSize": 10,
+        "visible": true,
+        "bold": false,
+        "align": "center"
+      },
+      {
+        "id": "headerLine2",
+        "label": "Header Line 2",
+        "xPercent": 50,
+        "yPercent": 27,
+        "fontSize": 12,
+        "visible": true,
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "title",
+        "label": "Document Title",
+        "xPercent": 50,
+        "yPercent": 33,
+        "fontSize": 20,
+        "visible": true,
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "subtitle",
+        "label": "Subtitle",
+        "xPercent": 50,
+        "yPercent": 38,
+        "fontSize": 11,
+        "visible": true,
+        "bold": false,
+        "align": "center"
+      },
+      {
+        "id": "clientName",
+        "label": "Client Name",
+        "xPercent": 50,
+        "yPercent": 45,
+        "fontSize": 20,
+        "visible": true,
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "agency",
+        "label": "Agency / Organization",
+        "xPercent": 50,
+        "yPercent": 50,
+        "fontSize": 12,
+        "visible": true,
+        "bold": false,
+        "align": "center"
+      },
+      {
+        "id": "bodyText",
+        "label": "Body Statement",
+        "xPercent": 50,
+        "yPercent": 59,
+        "fontSize": 11,
+        "visible": true,
+        "bold": false,
+        "align": "center"
+      },
+      {
+        "id": "date",
+        "label": "Date of Appearance",
+        "xPercent": 12,
+        "yPercent": 70,
+        "fontSize": 11,
+        "visible": true,
+        "bold": true,
+        "align": "left"
+      },
+      {
+        "id": "timeIn",
+        "label": "Time In",
+        "xPercent": 50,
+        "yPercent": 70,
+        "fontSize": 11,
+        "visible": true,
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "timeOut",
+        "label": "Time Out",
+        "xPercent": 88,
+        "yPercent": 70,
+        "fontSize": 11,
+        "visible": true,
+        "bold": true,
+        "align": "right"
+      },
+      {
+        "id": "higherOfficial",
+        "label": "Higher Official",
+        "xPercent": 27,
+        "yPercent": 82,
+        "fontSize": 12,
+        "visible": true,
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "signatory",
+        "label": "Certifying Staff",
+        "xPercent": 73,
+        "yPercent": 82,
+        "fontSize": 12,
+        "visible": true,
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "footerNote",
+        "label": "Footer Note",
+        "xPercent": 50,
+        "yPercent": 92,
+        "fontSize": 9,
+        "visible": true,
+        "bold": false,
+        "align": "center"
+      }
+    ],
+    "updatedAt": "2026-12-27T15:15:04.257Z"
+  },
+  "accountTypes": [
+    {
+      "id": "type_super_admin",
+      "name": "System Administrator",
+      "description": "Full access and administrative rights across every office module and account management.",
+      "isSuperAdmin": true,
+      "permissions": {
+        "walkIn": {
+          "access": true,
+          "isAdmin": true
+        },
+        "inventory": {
+          "access": true,
+          "isAdmin": true
+        },
+        "queuing": {
+          "access": true,
+          "isAdmin": true
+        },
+        "newsPortal": {
+          "access": true,
+          "isAdmin": true
+        }
+      },
+      "createdAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "type_front_desk",
+      "name": "Front Desk Staff",
+      "description": "Registers walk-in visitors, dispatches alerts, issues certificates, and calls station queues.",
+      "isSuperAdmin": false,
+      "permissions": {
+        "walkIn": {
+          "access": true,
+          "isAdmin": true
+        },
+        "inventory": {
+          "access": true,
+          "isAdmin": false
+        },
+        "queuing": {
+          "access": true,
+          "isAdmin": true
+        },
+        "newsPortal": {
+          "access": false,
+          "isAdmin": false
+        }
+      },
+      "createdAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "type_action_officer",
+      "name": "Action Officer",
+      "description": "Receives walk-in client assignments, handles transactions, and withdraws office supplies.",
+      "isSuperAdmin": false,
+      "permissions": {
+        "walkIn": {
+          "access": true,
+          "isAdmin": false
+        },
+        "inventory": {
+          "access": true,
+          "isAdmin": false
+        },
+        "queuing": {
+          "access": true,
+          "isAdmin": false
+        },
+        "newsPortal": {
+          "access": false,
+          "isAdmin": false
+        }
+      },
+      "createdAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "type_supply_admin",
+      "name": "Supply Custodian",
+      "description": "Encodes new supplies, restocks general stock, assigns inventory, and reviews stock audit logs.",
+      "isSuperAdmin": false,
+      "permissions": {
+        "walkIn": {
+          "access": false,
+          "isAdmin": false
+        },
+        "inventory": {
+          "access": true,
+          "isAdmin": true
+        },
+        "queuing": {
+          "access": false,
+          "isAdmin": false
+        },
+        "newsPortal": {
+          "access": true,
+          "isAdmin": true
+        }
+      },
+      "createdAt": "2026-12-26T17:15:04.257Z"
+    }
+  ],
+  "users": [
+    {
+      "id": "usr_admin",
+      "firstName": "System",
+      "middleName": "",
+      "lastName": "Administrator",
+      "suffix": "",
+      "fullName": "System Administrator",
+      "accountTypeIds": [
+        "type_super_admin"
+      ],
+      "username": "admin",
+      "passwordHash": "scrypt:c64297bdb921e2a984db7d284bec328e:ef13abafa8759d4744279776ef6a3c237bf2cf47441f08f11837da78283243e93706edc275fc038a3101633a6deada8e02d445c585e399eaa90832d2a8e4db64",
+      "email": "admin@civicdesk.local",
+      "position": "Head of Operations",
+      "isActive": true,
+      "isLocked": false,
+      "lockedReason": null,
+      "lockedAt": null,
+      "detectedClientTime": null,
+      "serverTimeAtLock": null,
+      "driftSeconds": null,
+      "pushTokens": [],
+      "createdAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "usr_elena",
+      "firstName": "Elena",
+      "middleName": "R.",
+      "lastName": "Santos",
+      "suffix": "",
+      "fullName": "Elena R. Santos",
+      "accountTypeIds": [
+        "type_front_desk"
+      ],
+      "username": "esantos",
+      "passwordHash": "scrypt:5f2df0ebba360c335b4e762cd5269c3e:c786de01119feaac976024929cb13ed23f279b54530653da283636b6fa9dc0ecce6268aa2398aa7b05fd0bf9fe8f61ab4fbf63563f2ab309a769ca3389eb41bf",
+      "email": "elena.santos@civicdesk.local",
+      "position": "Lead Reception Officer",
+      "isActive": true,
+      "isLocked": false,
+      "lockedReason": null,
+      "lockedAt": null,
+      "detectedClientTime": null,
+      "serverTimeAtLock": null,
+      "driftSeconds": null,
+      "pushTokens": [],
+      "createdAt": "2026-12-26T21:15:04.257Z"
+    },
+    {
+      "id": "usr_marco",
+      "firstName": "Marco",
+      "middleName": "D.",
+      "lastName": "Villanueva",
+      "suffix": "Jr.",
+      "fullName": "Marco D. Villanueva Jr.",
+      "accountTypeIds": [
+        "type_action_officer"
+      ],
+      "username": "mvillanueva",
+      "passwordHash": "scrypt:87f01e0bc1fd7c5a19a271fbc2989edd:e9dba9606d47d392e6ae912d82b9ce5bca1f588ed856ccde4588ad5f3cbc71398fb05a8b18599a462ce3f9f50ec085c30b1671939a19288b5e9fd4a7fcf9a4ed",
+      "email": "marco.villanueva@civicdesk.local",
+      "position": "Records & Clearance Officer",
+      "isActive": true,
+      "isLocked": false,
+      "lockedReason": null,
+      "lockedAt": null,
+      "detectedClientTime": null,
+      "serverTimeAtLock": null,
+      "driftSeconds": null,
+      "pushTokens": [],
+      "createdAt": "2026-12-26T22:55:04.257Z"
+    },
+    {
+      "id": "usr_claire",
+      "firstName": "Claire",
+      "middleName": "M.",
+      "lastName": "Bautista",
+      "suffix": "",
+      "fullName": "Claire M. Bautista",
+      "accountTypeIds": [
+        "type_action_officer",
+        "type_supply_admin"
+      ],
+      "username": "cbautista",
+      "passwordHash": "scrypt:9b43997861a0200577c8a69b7fa18e2d:df33e489c26f295239e9ef929e75e3fa08311f617013b709dab18c917f79c4641b744ff0e861d79f3e798a5e6132c14ccf69109a29a38c59de01beff15b52d92",
+      "email": "claire.bautista@civicdesk.local",
+      "position": "Cashier & Supply Custodian",
+      "isActive": true,
+      "isLocked": false,
+      "lockedReason": null,
+      "lockedAt": null,
+      "detectedClientTime": null,
+      "serverTimeAtLock": null,
+      "driftSeconds": null,
+      "pushTokens": [],
+      "createdAt": "2026-12-27T00:35:04.257Z"
+    },
+    {
+      "id": "usr_daniel",
+      "firstName": "Daniel",
+      "middleName": "T.",
+      "lastName": "Mendoza",
+      "suffix": "",
+      "fullName": "Daniel T. Mendoza",
+      "accountTypeIds": [
+        "type_action_officer"
+      ],
+      "username": "dmendoza",
+      "passwordHash": "scrypt:d61dcd9a8b67cebc5dee475340cc644d:371e95ab91813637713d4629b4ee5ce6fc714c940f996c4f236a40b129f071210c2a3fb7b3babe9232bc45e17ecd0921364a8b75d2050ae0d85ad386196c31ee",
+      "email": "daniel.mendoza@civicdesk.local",
+      "position": "Division Director",
+      "isActive": true,
+      "isLocked": false,
+      "lockedReason": null,
+      "lockedAt": null,
+      "detectedClientTime": null,
+      "serverTimeAtLock": null,
+      "driftSeconds": null,
+      "pushTokens": [],
+      "createdAt": "2026-12-27T01:25:04.257Z"
+    }
+  ],
+  "walkIns": [
+    {
+      "id": "wk_1001",
+      "referenceCode": "WK-2026-0001",
+      "firstName": "Patricia",
+      "middleName": "L.",
+      "lastName": "Navarro",
+      "suffix": "",
+      "fullName": "Patricia L. Navarro",
+      "agency": "Regional Planning Office",
+      "entries": [
+        {
+          "id": "wke_1",
+          "purpose": "Request certified true copy of service record",
+          "targetUserId": "usr_marco",
+          "targetUserName": "Marco D. Villanueva Jr.",
+          "status": "completed",
+          "notifiedAt": "2026-12-27T15:20:04.257Z",
+          "acceptedAt": "2026-12-27T15:23:04.257Z",
+          "timeStart": "2026-12-27T15:25:04.257Z",
+          "timeEnd": "2026-12-27T15:41:04.257Z",
+          "durationSeconds": 960
+        },
+        {
+          "id": "wke_2",
+          "purpose": "Settlement of certification fee",
+          "targetUserId": "usr_claire",
+          "targetUserName": "Claire M. Bautista",
+          "status": "completed",
+          "notifiedAt": "2026-12-27T15:42:04.257Z",
+          "acceptedAt": "2026-12-27T15:44:04.257Z",
+          "timeStart": "2026-12-27T15:45:04.257Z",
+          "timeEnd": "2026-12-27T15:53:04.257Z",
+          "durationSeconds": 480
+        }
+      ],
+      "overallStatus": "completed",
+      "registeredByUserId": "usr_elena",
+      "registeredByName": "Elena R. Santos",
+      "source": "front_desk",
+      "createdAt": "2026-12-27T15:17:04.257Z",
+      "updatedAt": "2026-12-27T15:53:04.257Z"
+    },
+    {
+      "id": "wk_1002",
+      "referenceCode": "WK-2026-0002",
+      "firstName": "Rafael",
+      "middleName": "",
+      "lastName": "Cruz",
+      "suffix": "III",
+      "fullName": "Rafael Cruz III",
+      "agency": "Public Works District II",
+      "entries": [
+        {
+          "id": "wke_3",
+          "purpose": "Submission of quarterly accomplishment report",
+          "targetUserId": "usr_daniel",
+          "targetUserName": "Daniel T. Mendoza",
+          "status": "in_progress",
+          "notifiedAt": "2026-12-27T16:53:04.257Z",
+          "acceptedAt": "2026-12-27T16:57:04.257Z",
+          "timeStart": "2026-12-27T17:03:04.257Z",
+          "timeEnd": null,
+          "durationSeconds": null
+        }
+      ],
+      "overallStatus": "in_progress",
+      "registeredByUserId": "usr_elena",
+      "registeredByName": "Elena R. Santos",
+      "source": "kiosk",
+      "createdAt": "2026-12-27T16:50:04.257Z",
+      "updatedAt": "2026-12-27T17:03:04.257Z"
+    },
+    {
+      "id": "wk_1003",
+      "referenceCode": "WK-2026-0003",
+      "firstName": "Bianca",
+      "middleName": "G.",
+      "lastName": "Flores",
+      "suffix": "",
+      "fullName": "Bianca G. Flores",
+      "agency": "Municipal Health Unit",
+      "entries": [
+        {
+          "id": "wke_4",
+          "purpose": "Voucher follow-up and disbursement inquiry",
+          "targetUserId": "usr_claire",
+          "targetUserName": "Claire M. Bautista",
+          "status": "notified",
+          "notifiedAt": "2026-12-27T17:09:04.257Z",
+          "acceptedAt": null,
+          "timeStart": null,
+          "timeEnd": null,
+          "durationSeconds": null
+        }
+      ],
+      "overallStatus": "notified",
+      "registeredByUserId": "usr_elena",
+      "registeredByName": "Elena R. Santos",
+      "source": "kiosk",
+      "createdAt": "2026-12-27T17:06:04.257Z",
+      "updatedAt": "2026-12-27T17:09:04.257Z"
+    }
+  ],
+  "queueStations": [
+    {
+      "id": "stn_cashier",
+      "name": "Cashier",
+      "prefix": "CA",
+      "description": "Official receipts, fee assessments, and disbursement releases",
+      "assignedUserIds": [
+        "usr_claire"
+      ],
+      "lastIssuedNumber": 4,
+      "currentNumber": 2,
+      "currentTicketCode": "CA2",
+      "tickets": [
+        {
+          "id": "tkt_c1",
+          "code": "CA1",
+          "number": 1,
+          "issuedAt": "2026-12-27T16:15:04.257Z",
+          "calledAt": "2026-12-27T16:20:04.257Z",
+          "completedAt": "2026-12-27T16:33:04.257Z",
+          "status": "completed"
+        },
+        {
+          "id": "tkt_c2",
+          "code": "CA2",
+          "number": 2,
+          "issuedAt": "2026-12-27T16:27:04.257Z",
+          "calledAt": "2026-12-27T16:45:04.257Z",
+          "completedAt": null,
+          "status": "serving"
+        },
+        {
+          "id": "tkt_c3",
+          "code": "CA3",
+          "number": 3,
+          "issuedAt": "2026-12-27T16:56:04.257Z",
+          "calledAt": null,
+          "completedAt": null,
+          "status": "waiting"
+        },
+        {
+          "id": "tkt_c4",
+          "code": "CA4",
+          "number": 4,
+          "issuedAt": "2026-12-27T17:07:04.257Z",
+          "calledAt": null,
+          "completedAt": null,
+          "status": "waiting"
+        }
+      ],
+      "updatedAt": "2026-12-27T17:07:04.257Z"
+    },
+    {
+      "id": "stn_records",
+      "name": "Records",
+      "prefix": "RE",
+      "description": "Certified copies, document receiving, and outgoing releases",
+      "assignedUserIds": [
+        "usr_marco"
+      ],
+      "lastIssuedNumber": 2,
+      "currentNumber": 1,
+      "currentTicketCode": "RE1",
+      "tickets": [
+        {
+          "id": "tkt_855eba69500b",
+          "code": "RE1",
+          "number": 1,
+          "issuedAt": "2026-12-27T17:17:12.598Z",
+          "calledAt": "2026-12-27T17:17:28.489Z",
+          "completedAt": null,
+          "status": "serving"
+        },
+        {
+          "id": "tkt_72f068a53d22",
+          "code": "RE2",
+          "number": 2,
+          "issuedAt": "2026-12-27T17:17:13.358Z",
+          "calledAt": null,
+          "completedAt": null,
+          "status": "waiting"
+        }
+      ],
+      "updatedAt": "2026-12-27T17:17:28.489Z"
+    },
+    {
+      "id": "stn_assist",
+      "name": "Client Assistance",
+      "prefix": "CL",
+      "description": "General inquiries, priority desk routing, and certificates",
+      "assignedUserIds": [
+        "usr_elena"
+      ],
+      "lastIssuedNumber": 2,
+      "currentNumber": 1,
+      "currentTicketCode": "CL1",
+      "tickets": [
+        {
+          "id": "tkt_a1",
+          "code": "CL1",
+          "number": 1,
+          "issuedAt": "2026-12-27T16:40:04.257Z",
+          "calledAt": "2026-12-27T17:00:04.257Z",
+          "completedAt": null,
+          "status": "serving"
+        },
+        {
+          "id": "tkt_a2",
+          "code": "CL2",
+          "number": 2,
+          "issuedAt": "2026-12-27T17:10:04.257Z",
+          "calledAt": null,
+          "completedAt": null,
+          "status": "waiting"
+        }
+      ],
+      "updatedAt": "2026-12-27T17:10:04.257Z"
+    },
+    {
+      "id": "stn_fe00c95dc4d9",
+      "name": "Test Counter",
+      "prefix": "TC",
+      "description": "",
+      "assignedUserIds": [
+        "usr_admin"
+      ],
+      "lastIssuedNumber": 1,
+      "currentNumber": 1,
+      "currentTicketCode": "TC1",
+      "tickets": [
+        {
+          "id": "tkt_6d33d00d3917",
+          "code": "TC1",
+          "number": 1,
+          "issuedAt": "2026-12-27T17:22:48.715Z",
+          "calledAt": "2026-12-27T17:23:00.750Z",
+          "completedAt": null,
+          "status": "serving"
+        }
+      ],
+      "updatedAt": "2026-12-27T17:23:00.750Z"
+    }
+  ],
+  "portalMedia": [
+    {
+      "id": "med_1",
+      "title": "Welcome to CivicDesk Operations Center",
+      "caption": "Please check in at the Visitor Kiosk or scan a station QR code to receive your queue number.",
+      "type": "image",
+      "url": "/src/assets/images/portal_banner_welcome_1798386244432.jpg",
+      "durationSeconds": 9,
+      "order": 1,
+      "active": true,
+      "uploadedByName": "System Administrator",
+      "createdAt": "2026-12-27T10:35:04.257Z"
+    },
+    {
+      "id": "med_2",
+      "title": "Extended Service Hours & Atrium Advisory",
+      "caption": "Portrait bulletin showcasing full-width blurred media backdrop when aspect ratio differs from screen width.",
+      "type": "image",
+      "url": "/src/assets/images/portal_poster_schedule_1798386243224.jpg",
+      "durationSeconds": 9,
+      "order": 2,
+      "active": true,
+      "uploadedByName": "Claire M. Bautista",
+      "createdAt": "2026-12-27T12:15:04.257Z"
+    }
+  ],
+  "inventoryTypes": [
+    {
+      "id": "itype_paper",
+      "name": "Paper & Printing",
+      "description": "Bond paper, envelopes, and toner cartridges",
+      "createdAt": "2026-12-26T21:15:04.257Z"
+    },
+    {
+      "id": "itype_writing",
+      "name": "Writing Instruments",
+      "description": "Pens, markers, highlighters, and correction tools",
+      "createdAt": "2026-12-26T21:15:04.257Z"
+    },
+    {
+      "id": "itype_filing",
+      "name": "Filing & Archiving",
+      "description": "Folders, binders, clips, and archive boxes",
+      "createdAt": "2026-12-26T21:15:04.257Z"
+    },
+    {
+      "id": "itype_hygiene",
+      "name": "Office Care & Sanitation",
+      "description": "Alcohol, tissue, wipes, and cleaning supplies",
+      "createdAt": "2026-12-26T21:15:04.257Z"
+    }
+  ],
+  "inventoryItems": [
+    {
+      "id": "inv_1",
+      "name": "A4 Bond Paper (80gsm)",
+      "code": "SUP-001",
+      "itemTypeId": "itype_paper",
+      "itemTypeName": "Paper & Printing",
+      "quantity": 28,
+      "unit": "Ream",
+      "restockAmount": 15,
+      "criticalAmount": 5,
+      "stockScope": "general",
+      "assignedUserId": null,
+      "assignedUserName": null,
+      "createdAt": "2026-12-27T02:15:04.257Z",
+      "updatedAt": "2026-12-27T14:45:04.257Z"
+    },
+    {
+      "id": "inv_2",
+      "name": "Laser Printer Toner (Black)",
+      "code": "SUP-002",
+      "itemTypeId": "itype_paper",
+      "itemTypeName": "Paper & Printing",
+      "quantity": 4,
+      "unit": "Cartridge",
+      "restockAmount": 6,
+      "criticalAmount": 2,
+      "stockScope": "general",
+      "assignedUserId": null,
+      "assignedUserName": null,
+      "createdAt": "2026-12-27T02:35:04.257Z",
+      "updatedAt": "2026-12-27T15:35:04.257Z"
+    },
+    {
+      "id": "inv_3",
+      "name": "Ballpoint Pen (Black, 0.5mm)",
+      "code": "SUP-003",
+      "itemTypeId": "itype_writing",
+      "itemTypeName": "Writing Instruments",
+      "quantity": 2,
+      "unit": "Box",
+      "restockAmount": 8,
+      "criticalAmount": 3,
+      "stockScope": "general",
+      "assignedUserId": null,
+      "assignedUserName": null,
+      "createdAt": "2026-12-27T03:05:04.257Z",
+      "updatedAt": "2026-12-27T16:30:04.257Z"
+    },
+    {
+      "id": "inv_4",
+      "name": "Expandable Legal Folder",
+      "code": "SUP-004",
+      "itemTypeId": "itype_filing",
+      "itemTypeName": "Filing & Archiving",
+      "quantity": 42,
+      "unit": "Piece",
+      "restockAmount": 20,
+      "criticalAmount": 8,
+      "stockScope": "assigned",
+      "assignedUserId": "usr_marco",
+      "assignedUserName": "Marco D. Villanueva Jr.",
+      "createdAt": "2026-12-27T03:55:04.257Z",
+      "updatedAt": "2026-12-27T16:45:04.257Z"
+    },
+    {
+      "id": "inv_5",
+      "name": "Isopropyl Alcohol (70%, 500mL)",
+      "code": "SUP-005",
+      "itemTypeId": "itype_hygiene",
+      "itemTypeName": "Office Care & Sanitation",
+      "quantity": 5,
+      "unit": "Bottle",
+      "restockAmount": 6,
+      "criticalAmount": 2,
+      "stockScope": "general",
+      "assignedUserId": null,
+      "assignedUserName": null,
+      "createdAt": "2026-12-27T05:35:04.257Z",
+      "updatedAt": "2026-12-27T16:55:04.257Z"
+    }
+  ],
+  "inventoryLogs": [
+    {
+      "id": "ilog_1",
+      "action": "encode",
+      "itemId": "inv_1",
+      "itemName": "A4 Bond Paper (80gsm)",
+      "itemCode": "SUP-001",
+      "quantityChange": 30,
+      "previousQuantity": 0,
+      "newQuantity": 30,
+      "unit": "Ream",
+      "actorUserId": "usr_claire",
+      "actorName": "Claire M. Bautista",
+      "targetUserId": null,
+      "targetUserName": null,
+      "note": "Initial quarterly delivery",
+      "serverTimestamp": "2026-12-27T02:15:04.257Z"
+    },
+    {
+      "id": "ilog_2",
+      "action": "takeout",
+      "itemId": "inv_1",
+      "itemName": "A4 Bond Paper (80gsm)",
+      "itemCode": "SUP-001",
+      "quantityChange": -2,
+      "previousQuantity": 30,
+      "newQuantity": 28,
+      "unit": "Ream",
+      "actorUserId": "usr_elena",
+      "actorName": "Elena R. Santos",
+      "targetUserId": null,
+      "targetUserName": null,
+      "note": "Front desk certificate printing",
+      "serverTimestamp": "2026-12-27T14:45:04.257Z"
+    },
+    {
+      "id": "ilog_3",
+      "action": "assign",
+      "itemId": "inv_4",
+      "itemName": "Expandable Legal Folder",
+      "itemCode": "SUP-004",
+      "quantityChange": 42,
+      "previousQuantity": 0,
+      "newQuantity": 42,
+      "unit": "Piece",
+      "actorUserId": "usr_claire",
+      "actorName": "Claire M. Bautista",
+      "targetUserId": "usr_marco",
+      "targetUserName": "Marco D. Villanueva Jr.",
+      "note": "Assigned to Records cabinet",
+      "serverTimestamp": "2026-12-27T16:45:04.257Z"
+    }
+  ],
+  "chatMessages": [
+    {
+      "id": "msg_1",
+      "channelId": "general",
+      "senderId": "usr_admin",
+      "senderName": "System Administrator",
+      "senderPosition": "Head of Operations",
+      "content": "Good morning team. Queue stations CA, RE, and CL are live for today. Please update your status as walk-in clients arrive.",
+      "createdAt": "2026-12-27T15:15:04.257Z"
+    },
+    {
+      "id": "msg_2",
+      "channelId": "general",
+      "senderId": "usr_elena",
+      "senderName": "Elena R. Santos",
+      "senderPosition": "Lead Reception Officer",
+      "content": "Noted! Visitor kiosk is ready at Lobby Desk 1 and certificates of appearance template is updated.",
+      "createdAt": "2026-12-27T15:40:04.257Z"
+    },
+    {
+      "id": "msg_3",
+      "channelId": "general",
+      "senderId": "usr_claire",
+      "senderName": "Claire M. Bautista",
+      "senderPosition": "Cashier & Supply Custodian",
+      "content": "Reminder: Black ballpoint pens are critically low (2 boxes left). I will file a restock request this afternoon.",
+      "createdAt": "2026-12-27T16:35:04.257Z"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "ntf_1",
+      "userId": "usr_claire",
+      "type": "walkin",
+      "title": "Client Waiting: Bianca G. Flores",
+      "body": "Voucher follow-up and disbursement inquiry (Municipal Health Unit)",
+      "voicePhrase": "Attention: a walk-in client is waiting for you at the front desk.",
+      "targetModule": "walkIn",
+      "relatedId": "wk_1003",
+      "read": false,
+      "createdAt": "2026-12-27T17:09:04.257Z"
+    },
+    {
+      "id": "ntf_2",
+      "userId": "usr_admin",
+      "type": "inventory",
+      "title": "Critical Stock Alert",
+      "body": "Ballpoint Pen (Black, 0.5mm) is down to 2 Box (critical threshold: 3).",
+      "voicePhrase": null,
+      "targetModule": "inventory",
+      "relatedId": "inv_3",
+      "read": false,
+      "createdAt": "2026-12-27T16:30:04.257Z"
+    }
+  ],
+  "securityIncidents": [],
+  "androidReleases": [],
+  "internalRequests": [
+    {
+      "id": "req_seed_1",
+      "referenceCode": "REQ-2026-0001",
+      "title": "Pull out 2025 Procurement Dossier (Folder #14)",
+      "description": "Need the signed 2025 office equipment procurement dossier for the audit verification meeting this afternoon.",
+      "category": "records",
+      "priority": "urgent",
+      "status": "open",
+      "requesterId": "usr_admin",
+      "requesterName": "System Administrator",
+      "requesterPosition": "Head of Operations",
+      "targetUserId": "usr_marco",
+      "targetUserName": "Marco D. Villanueva Jr.",
+      "targetUserPosition": "Action Officer",
+      "resolutionNote": "",
+      "createdAt": "2026-12-27T15:40:04.257Z",
+      "updatedAt": "2026-12-27T15:40:04.257Z",
+      "completedAt": null
+    },
+    {
+      "id": "req_seed_2",
+      "referenceCode": "REQ-2026-0002",
+      "title": "Troubleshoot Front Desk Thermal Receipt Printer",
+      "description": "Printer on Desk 1 cuts off the bottom margin when printing walk-in reference slips. Please inspect driver or cable.",
+      "category": "ict_support",
+      "priority": "critical",
+      "status": "in_progress",
+      "requesterId": "usr_elena",
+      "requesterName": "Elena R. Santos",
+      "requesterPosition": "Lead Reception Officer",
+      "targetUserId": "usr_admin",
+      "targetUserName": "System Administrator",
+      "targetUserPosition": "Head of Operations",
+      "resolutionNote": "Checking USB connection and updated driver package.",
+      "createdAt": "2026-12-27T14:15:04.257Z",
+      "updatedAt": "2026-12-27T16:15:04.257Z",
+      "completedAt": null
+    },
+    {
+      "id": "req_seed_3",
+      "referenceCode": "REQ-2026-0003",
+      "title": "Prepare Certified Copies of Travel Order #88",
+      "description": "Please prepare two certified true copies of Travel Order #88 for signature before 4 PM.",
+      "category": "documents",
+      "priority": "normal",
+      "status": "completed",
+      "requesterId": "usr_daniel",
+      "requesterName": "Daniel T. Mendoza",
+      "requesterPosition": "Division Director",
+      "targetUserId": "usr_claire",
+      "targetUserName": "Claire M. Bautista",
+      "targetUserPosition": "Supply & Records Officer",
+      "resolutionNote": "Two copies stamped, signed, and delivered to the Director tray.",
+      "createdAt": "2026-12-27T10:15:04.257Z",
+      "updatedAt": "2026-12-27T13:45:04.257Z",
+      "completedAt": "2026-12-27T13:45:04.257Z"
+    }
+  ],
+  "agencies": [
+    {
+      "id": "ag_rpo",
+      "name": "Regional Planning Office",
+      "acronym": "RPO",
+      "description": "Regional development planning and coordination office.",
+      "createdAt": "2026-12-26T17:15:04.257Z",
+      "updatedAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "ag_dpwh2",
+      "name": "Public Works District II",
+      "acronym": "PWD-II",
+      "description": "District engineering and public infrastructure unit.",
+      "createdAt": "2026-12-26T17:15:04.257Z",
+      "updatedAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "ag_mhu",
+      "name": "Municipal Health Unit",
+      "acronym": "MHU",
+      "description": "Primary municipal public health and sanitation services.",
+      "createdAt": "2026-12-26T17:15:04.257Z",
+      "updatedAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "ag_csc",
+      "name": "Civil Service Commission Regional Office",
+      "acronym": "CSC-RO",
+      "description": "Regional civil service administration and personnel office.",
+      "createdAt": "2026-12-26T17:15:04.257Z",
+      "updatedAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "ag_deped",
+      "name": "Department of Education",
+      "acronym": "DepEd",
+      "description": "Public school division and administrative services.",
+      "createdAt": "2026-12-26T17:15:04.257Z",
+      "updatedAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "ag_pto",
+      "name": "Provincial Treasury Office",
+      "acronym": "PTO",
+      "description": "Provincial revenue, collection, and disbursement office.",
+      "createdAt": "2026-12-26T17:15:04.257Z",
+      "updatedAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "ag_cao",
+      "name": "City Assessor's Office",
+      "acronym": "CAO",
+      "description": "Real property appraisal and tax mapping office.",
+      "createdAt": "2026-12-26T17:15:04.257Z",
+      "updatedAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "ag_lto",
+      "name": "Land Transportation Office",
+      "acronym": "LTO",
+      "description": "Driver licensing and motor vehicle registration office.",
+      "createdAt": "2026-12-26T17:15:04.257Z",
+      "updatedAt": "2026-12-26T17:15:04.257Z"
+    },
+    {
+      "id": "ag_dswd",
+      "name": "Social Welfare & Development Office",
+      "acronym": "SWDO",
+      "description": "Community welfare programs and assistance services.",
+      "createdAt": "2026-12-26T17:15:04.257Z",
+      "updatedAt": "2026-12-26T17:15:04.257Z"
+    }
+  ]
+}
