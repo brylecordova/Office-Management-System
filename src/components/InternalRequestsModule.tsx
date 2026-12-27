@@ -6,6 +6,7 @@ import type {
   InternalRequestCategory,
   InternalRequestPriority,
   InternalRequestStatus,
+  NavigationFocus,
   PaginatedResult,
   UserPublic,
 } from '../types.ts';
@@ -23,6 +24,7 @@ import {
   PaginationBar,
   StatusText,
   Tooltip,
+  triggerPulseElement,
 } from './UiPrimitives.tsx';
 
 function getRequestTheme(status: InternalRequestStatus) {
@@ -69,14 +71,16 @@ export function InternalRequestsModule({
   permissions,
   allUsers,
   refreshSignal,
-  focusRequestId,
+  focusTarget,
+  onFocusConsumed,
   onNotifyToast,
 }: {
   currentUser: UserPublic;
   permissions: EffectivePermissions;
   allUsers: UserPublic[];
   refreshSignal: number;
-  focusRequestId?: string | null;
+  focusTarget?: NavigationFocus | null;
+  onFocusConsumed?: (nonce: number) => void;
   onNotifyToast: (tone: 'success' | 'error' | 'info', message: string) => void;
 }) {
   const [box, setBox] = useState<'all' | 'inbox' | 'sent'>('all');
@@ -92,7 +96,16 @@ export function InternalRequestsModule({
     limit: 15,
     totalPages: 1,
   });
+  const [pendingFocus, setPendingFocus] = useState<{ id: string; nonce: number } | null>(() =>
+    focusTarget?.id ? { id: focusTarget.id, nonce: focusTarget.nonce } : null,
+  );
+  const [readyHighlight, setReadyHighlight] = useState<{ id: string; nonce: number } | null>(null);
   const hasLoadedRef = useRef(false);
+  const lastHandledNonceRef = useRef<number | null>(focusTarget?.id ? focusTarget.nonce : null);
+  const suppressPageLoadRef = useRef<number | null>(null);
+  const fetchSeqRef = useRef(0);
+  const onFocusConsumedRef = useRef(onFocusConsumed);
+  onFocusConsumedRef.current = onFocusConsumed;
 
   // Create request modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -127,6 +140,11 @@ export function InternalRequestsModule({
   const [resolutionDraft, setResolutionDraft] = useState('');
 
   const loadRequests = useCallback(async (silent = false) => {
+    if (!pendingFocus && suppressPageLoadRef.current !== null && suppressPageLoadRef.current === page) {
+      suppressPageLoadRef.current = null;
+      return;
+    }
+    const seq = ++fetchSeqRef.current;
     if (!silent && !hasLoadedRef.current) setLoading(true);
     try {
       const qs = new URLSearchParams({
@@ -137,29 +155,84 @@ export function InternalRequestsModule({
         page: String(page),
         limit: '15',
       });
-      const res = await apiRequest<PaginatedResult<InternalRequest>>(
+      if (pendingFocus) {
+        qs.set('focusId', pendingFocus.id);
+      }
+      const res = await apiRequest<PaginatedResult<InternalRequest> & { focusFound?: boolean }>(
         `/api/requests?${qs.toString()}`,
       );
+      if (seq !== fetchSeqRef.current) return;
       setReqPage(res);
       hasLoadedRef.current = true;
+      if (pendingFocus) {
+        const target = pendingFocus;
+        setPendingFocus(null);
+        if (res.page !== page) {
+          suppressPageLoadRef.current = res.page;
+          setPage(res.page);
+        }
+        if (res.focusFound === false) {
+          onNotifyToast('info', 'That internal request is no longer available.');
+          onFocusConsumedRef.current?.(target.nonce);
+        } else {
+          setReadyHighlight(target);
+        }
+      }
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       if (!silent) onNotifyToast('error', (err as Error).message);
+      if (pendingFocus) {
+        onFocusConsumedRef.current?.(pendingFocus.nonce);
+        setPendingFocus(null);
+      }
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [box, search, statusFilter, categoryFilter, page, onNotifyToast]);
+  }, [box, search, statusFilter, categoryFilter, page, pendingFocus, onNotifyToast]);
 
   useEffect(() => {
     void loadRequests(hasLoadedRef.current);
   }, [loadRequests, refreshSignal]);
 
   useEffect(() => {
-    if (focusRequestId) {
+    if (!focusTarget || focusTarget.nonce === lastHandledNonceRef.current) return;
+    lastHandledNonceRef.current = focusTarget.nonce;
+
+    if (focusTarget.id) {
       setBox('all');
+      setSearch('');
       setStatusFilter('all');
       setCategoryFilter('all');
+      setPendingFocus({ id: focusTarget.id, nonce: focusTarget.nonce });
+    } else {
+      if (focusTarget.subTab === 'all' || focusTarget.subTab === 'inbox' || focusTarget.subTab === 'sent') {
+        setBox(focusTarget.subTab);
+        setPage(1);
+      }
+      if (focusTarget.filter) {
+        setStatusFilter(focusTarget.filter);
+        setPage(1);
+      }
+      onFocusConsumedRef.current?.(focusTarget.nonce);
     }
-  }, [focusRequestId]);
+  }, [focusTarget]);
+
+  useEffect(() => {
+    if (!readyHighlight || loading) return;
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-focus-id="${CSS.escape(readyHighlight.id)}"]`);
+      if (el) {
+        triggerPulseElement(el, 'card');
+      } else {
+        onNotifyToast('info', 'The referenced request could not be located on this page.');
+      }
+      onFocusConsumedRef.current?.(readyHighlight.nonce);
+      setReadyHighlight(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [readyHighlight, loading, reqPage.items, onNotifyToast]);
 
   async function handleAddImages(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
@@ -431,7 +504,6 @@ export function InternalRequestsModule({
           <div className="p-4 space-y-3 bg-slate-50/40">
             {reqPage.items.map((item) => {
               const theme = getRequestTheme(item.status);
-              const isHighlighted = focusRequestId === item.id;
               const canManage =
                 permissions.isSuperAdmin ||
                 item.requesterId === currentUser.id ||
@@ -439,9 +511,8 @@ export function InternalRequestsModule({
               return (
                 <div
                   key={item.id}
-                  className={`p-4 sm:p-5 rounded-xl border transition-all duration-200 ${theme.card} ${
-                    isHighlighted ? 'ring-2 ring-blue-600 ring-offset-1' : ''
-                  }`}
+                  data-focus-id={item.id}
+                  className={`p-4 sm:p-5 rounded-xl border transition-colors duration-200 ${theme.card}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0 flex-1 space-y-1">

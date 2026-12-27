@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../api.ts';
 import type {
   EffectivePermissions,
   InventoryItem,
   InventoryItemType,
   InventoryLog,
+  NavigationFocus,
   PaginatedResult,
   UserPublic,
 } from '../types.ts';
@@ -14,27 +15,43 @@ import {
   INVENTORY_UNITS,
 } from '../utils/officeLogic.ts';
 import { SearchableSelect } from './SearchableSelect.tsx';
-import { FieldFeedback, InlineAlert, Modal, PaginationBar, StatusText } from './UiPrimitives.tsx';
+import {
+  FieldFeedback,
+  InlineAlert,
+  Modal,
+  PaginationBar,
+  StatusText,
+  triggerPulseElement,
+} from './UiPrimitives.tsx';
 
 export function InventoryModule({
   currentUser,
   permissions,
   refreshSignal,
+  focusTarget,
+  onFocusConsumed,
   onNotifyToast,
 }: {
   currentUser: UserPublic;
   permissions: EffectivePermissions;
   refreshSignal: number;
+  focusTarget?: NavigationFocus | null;
+  onFocusConsumed?: (nonce: number) => void;
   onNotifyToast: (tone: 'success' | 'error' | 'info', message: string) => void;
 }) {
   const isInvAdmin = permissions.isSuperAdmin || permissions.modules.inventory.isAdmin;
   const [subTab, setSubTab] = useState<'stock' | 'logs' | 'types'>('stock');
   const [items, setItems] = useState<InventoryItem[]>([]);
+  const [itemsLoaded, setItemsLoaded] = useState(false);
   const [itemTypes, setItemTypes] = useState<InventoryItemType[]>([]);
   const [staff, setStaff] = useState<Array<{ id: string; fullName: string; position: string }>>([]);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [pendingFocus, setPendingFocus] = useState<{ id: string; nonce: number } | null>(null);
+  const lastHandledNonceRef = useRef<number | null>(null);
+  const onFocusConsumedRef = useRef(onFocusConsumed);
+  onFocusConsumedRef.current = onFocusConsumed;
 
   const [logsPage, setLogsPage] = useState<PaginatedResult<InventoryLog>>({
     items: [],
@@ -87,8 +104,10 @@ export function InventoryModule({
       if (!iTypeId && res.itemTypes.length > 0) {
         setITypeId(res.itemTypes[0].id);
       }
+      setItemsLoaded(true);
     } catch (err) {
       onNotifyToast('error', (err as Error).message);
+      setItemsLoaded(true);
     }
   }, [onNotifyToast, iTypeId]);
 
@@ -117,6 +136,34 @@ export function InventoryModule({
     if (subTab === 'logs') void loadLogs();
   }, [subTab, loadLogs, refreshSignal]);
 
+  useEffect(() => {
+    if (!focusTarget || focusTarget.nonce === lastHandledNonceRef.current) return;
+    lastHandledNonceRef.current = focusTarget.nonce;
+
+    if (focusTarget.subTab === 'logs') {
+      setSubTab('logs');
+    } else if (focusTarget.subTab === 'types' && isInvAdmin) {
+      setSubTab('types');
+    } else {
+      setSubTab('stock');
+    }
+
+    if (focusTarget.id) {
+      setSubTab('stock');
+      setSearch('');
+      setTypeFilter('all');
+      setStatusFilter('all');
+      setPendingFocus({ id: focusTarget.id, nonce: focusTarget.nonce });
+    } else {
+      if (focusTarget.filter) {
+        setStatusFilter(focusTarget.filter);
+        setTypeFilter('all');
+        setSearch('');
+      }
+      onFocusConsumedRef.current?.(focusTarget.nonce);
+    }
+  }, [focusTarget, isInvAdmin]);
+
   const visibleItems = useMemo(() => {
     return items.filter((item) => {
       if (!isInvAdmin && item.stockScope === 'assigned' && item.assignedUserId !== currentUser.id) {
@@ -124,7 +171,11 @@ export function InventoryModule({
       }
       if (typeFilter !== 'all' && item.itemTypeId !== typeFilter) return false;
       const st = classifyStockStatus(item.quantity, item.restockAmount, item.criticalAmount);
-      if (statusFilter !== 'all' && st !== statusFilter) return false;
+      if (statusFilter === 'low') {
+        if (st !== 'critical' && st !== 'restock') return false;
+      } else if (statusFilter !== 'all' && st !== statusFilter) {
+        return false;
+      }
       const q = search.trim().toLowerCase();
       if (q) {
         return (
@@ -136,6 +187,21 @@ export function InventoryModule({
       return true;
     });
   }, [items, isInvAdmin, currentUser.id, typeFilter, statusFilter, search]);
+
+  useEffect(() => {
+    if (!pendingFocus || !itemsLoaded || subTab !== 'stock') return;
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-focus-id="${CSS.escape(pendingFocus.id)}"]`);
+      if (el) {
+        triggerPulseElement(el, 'row');
+      } else {
+        onNotifyToast('info', 'Item is assigned to another staff member or no longer available.');
+      }
+      onFocusConsumedRef.current?.(pendingFocus.nonce);
+      setPendingFocus(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingFocus, itemsLoaded, subTab, visibleItems, onNotifyToast]);
 
   async function handleEncode(e: React.FormEvent) {
     e.preventDefault();
@@ -360,6 +426,7 @@ export function InventoryModule({
                 onChange={setStatusFilter}
                 options={[
                   { value: 'all', label: 'All Stock Levels' },
+                  { value: 'low', label: 'Low Stock (Alerts)' },
                   { value: 'critical', label: 'Critical Low (Red)' },
                   { value: 'restock', label: 'Needs Restock (Orange)' },
                   { value: 'normal', label: 'Nominal' },
@@ -390,6 +457,7 @@ export function InventoryModule({
                   return (
                     <tr
                       key={item.id}
+                      data-focus-id={item.id}
                       className={
                         status === 'critical'
                           ? 'bg-red-50/40 hover:bg-red-50/70'

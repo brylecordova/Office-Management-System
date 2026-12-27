@@ -158,6 +158,16 @@ export function speakVoicePhrase(phrase: string): void {
   }
 }
 
+export function triggerPulseElement(el: Element | null, variant: 'card' | 'row' = 'card'): void {
+  if (!el || typeof window === 'undefined') return;
+  const cls = variant === 'row' ? 'anim-target-highlight-tr' : 'anim-target-highlight';
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.remove(cls);
+  // Force reflow so repeating the exact same target restarts the pulse animation cleanly
+  void (el as HTMLElement).offsetWidth;
+  el.classList.add(cls);
+}
+
 export function StatusText({
   tone,
   label,
@@ -465,11 +475,15 @@ export function TaggedRequestCard({
   return (
     <button
       type="button"
-      onClick={() => onOpen?.(request.id)}
-      className={`w-full text-left mt-1.5 p-2.5 rounded-lg border transition-colors ${
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen?.(request.id);
+      }}
+      title="Open and highlight this request"
+      className={`group/tag w-full text-left mt-1.5 p-2.5 rounded-lg border transition-colors cursor-pointer ${
         isMine
           ? 'bg-blue-800/70 border-blue-500/50 hover:bg-blue-800 text-white'
-          : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-900'
+          : 'bg-slate-50 border-slate-200 hover:bg-blue-50/70 hover:border-blue-300 text-slate-900'
       }`}
     >
       <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
@@ -484,12 +498,18 @@ export function TaggedRequestCard({
       <div className="text-xs font-medium mt-0.5 line-clamp-1">{request.title}</div>
       <div className={`text-[10px] mt-0.5 flex items-center justify-between gap-2 ${isMine ? 'text-blue-100' : 'text-slate-500'}`}>
         <span className="truncate">{getRequestCategoryLabel(request.category)} · {request.priority}</span>
-        {request.imageCount && request.imageCount > 0 ? (
-          <span className="inline-flex items-center gap-1 shrink-0 font-mono">
-            <i className="fa-regular fa-image" aria-hidden="true" />
-            {request.imageCount}
-          </span>
-        ) : null}
+        <span className="inline-flex items-center gap-1.5 shrink-0">
+          {request.imageCount && request.imageCount > 0 ? (
+            <span className="inline-flex items-center gap-1 font-mono">
+              <i className="fa-regular fa-image" aria-hidden="true" />
+              {request.imageCount}
+            </span>
+          ) : null}
+          <i
+            className="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 group-hover/tag:opacity-100 transition-opacity"
+            aria-hidden="true"
+          />
+        </span>
       </div>
     </button>
   );

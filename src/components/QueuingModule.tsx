@@ -3,6 +3,7 @@ import { apiRequest, createOfficeWebSocket } from '../api.ts';
 import type {
   CompanySettings,
   EffectivePermissions,
+  NavigationFocus,
   QueueStation,
   QueueTicket,
   UserPublic,
@@ -17,6 +18,7 @@ import {
   speakVoicePhrase,
   StatusText,
   Tooltip,
+  triggerPulseElement,
 } from './UiPrimitives.tsx';
 
 export function QueuingModule({
@@ -24,12 +26,16 @@ export function QueuingModule({
   allUsers,
   permissions,
   refreshSignal,
+  focusTarget,
+  onFocusConsumed,
   onNotifyToast,
 }: {
   currentUser: UserPublic;
   allUsers: UserPublic[];
   permissions: EffectivePermissions;
   refreshSignal: number;
+  focusTarget?: NavigationFocus | null;
+  onFocusConsumed?: (nonce: number) => void;
   onNotifyToast: (tone: 'success' | 'error' | 'info', message: string) => void;
 }) {
   const isQueueAdmin = permissions.isSuperAdmin || permissions.modules.queuing.isAdmin;
@@ -52,7 +58,11 @@ export function QueuingModule({
     qrDataUrl: string;
   } | null>(null);
 
+  const [pendingFocus, setPendingFocus] = useState<{ id: string; nonce: number } | null>(null);
   const hasLoadedRef = useRef(false);
+  const lastHandledNonceRef = useRef<number | null>(null);
+  const onFocusConsumedRef = useRef(onFocusConsumed);
+  onFocusConsumedRef.current = onFocusConsumed;
 
   const loadStations = useCallback(async (silent = false) => {
     if (!silent && !hasLoadedRef.current) setLoading(true);
@@ -70,6 +80,31 @@ export function QueuingModule({
   useEffect(() => {
     void loadStations(hasLoadedRef.current);
   }, [loadStations, refreshSignal]);
+
+  useEffect(() => {
+    if (!focusTarget || focusTarget.nonce === lastHandledNonceRef.current) return;
+    lastHandledNonceRef.current = focusTarget.nonce;
+    if (focusTarget.id) {
+      setPendingFocus({ id: focusTarget.id, nonce: focusTarget.nonce });
+    } else {
+      onFocusConsumedRef.current?.(focusTarget.nonce);
+    }
+  }, [focusTarget]);
+
+  useEffect(() => {
+    if (!pendingFocus || loading || !hasLoadedRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-focus-id="${CSS.escape(pendingFocus.id)}"]`);
+      if (el) {
+        triggerPulseElement(el, 'card');
+      } else {
+        onNotifyToast('info', 'That queue station is no longer available.');
+      }
+      onFocusConsumedRef.current?.(pendingFocus.nonce);
+      setPendingFocus(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingFocus, loading, stations, onNotifyToast]);
 
   function openCreate() {
     setEditingStation(null);
@@ -237,6 +272,7 @@ export function QueuingModule({
             return (
               <div
                 key={station.id}
+                data-focus-id={station.id}
                 className={`bg-white border rounded-xl p-5 flex flex-col justify-between gap-4 transition-all ${
                   isAssigned ? 'border-blue-300 ring-1 ring-blue-100' : 'border-slate-200'
                 }`}

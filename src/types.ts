@@ -343,3 +343,12 @@ export interface PaginatedResult<T> {
   limit: number;
   totalPages: number;
 }
+
+export interface NavigationFocus {
+  module: string;
+  id?: string | null;
+  subTab?: string | null;
+  filter?: string | null;
+  nonce: number;
+}
+

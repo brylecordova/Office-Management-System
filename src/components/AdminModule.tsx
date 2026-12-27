@@ -1,9 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, readFileAsDataUrl } from '../api.ts';
-import type { AccountType, AgencyRecord, CompanySettings, ModuleKey, UserPublic } from '../types.ts';
+import type {
+  AccountType,
+  AgencyRecord,
+  CompanySettings,
+  ModuleKey,
+  NavigationFocus,
+  UserPublic,
+} from '../types.ts';
 import { MODULE_KEYS, NAME_SUFFIXES } from '../utils/officeLogic.ts';
 import { SearchableSelect } from './SearchableSelect.tsx';
-import { FieldFeedback, InlineAlert, Modal, SafeImage, StatusText, Tooltip } from './UiPrimitives.tsx';
+import {
+  FieldFeedback,
+  InlineAlert,
+  Modal,
+  SafeImage,
+  StatusText,
+  Tooltip,
+  triggerPulseElement,
+} from './UiPrimitives.tsx';
 
 const MODULE_LABELS: Record<ModuleKey, string> = {
   walkIn: 'Walk-In Client Management',
@@ -13,10 +28,14 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
 };
 
 export function AdminModule({
+  focusTarget,
+  onFocusConsumed,
   onDirectoryChanged,
   onSettingsUpdated,
   onNotifyToast,
 }: {
+  focusTarget?: NavigationFocus | null;
+  onFocusConsumed?: (nonce: number) => void;
   onDirectoryChanged: () => void;
   onSettingsUpdated: (settings: CompanySettings) => void;
   onNotifyToast: (tone: 'success' | 'error' | 'info', message: string) => void;
@@ -28,6 +47,11 @@ export function AdminModule({
   const [settings, setSettings] = useState<CompanySettings | null>(null);
   const [search, setSearch] = useState('');
   const [agencySearch, setAgencySearch] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [pendingFocus, setPendingFocus] = useState<{ id: string; subTab: 'users' | 'types' | 'agencies'; nonce: number } | null>(null);
+  const lastHandledNonceRef = useRef<number | null>(null);
+  const onFocusConsumedRef = useRef(onFocusConsumed);
+  onFocusConsumedRef.current = onFocusConsumed;
 
   // Agency modal
   const [agencyModalOpen, setAgencyModalOpen] = useState(false);
@@ -75,14 +99,54 @@ export function AdminModule({
       setAccountTypes(tRes.accountTypes);
       setSettings(sRes.companySettings);
       setAgencies(aRes.agencies || []);
+      setLoaded(true);
     } catch (err) {
       onNotifyToast('error', (err as Error).message);
+      setLoaded(true);
     }
   }, [onNotifyToast]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!focusTarget || focusTarget.nonce === lastHandledNonceRef.current) return;
+    lastHandledNonceRef.current = focusTarget.nonce;
+
+    const targetSub =
+      focusTarget.subTab === 'types' ||
+      focusTarget.subTab === 'agencies' ||
+      focusTarget.subTab === 'settings' ||
+      focusTarget.subTab === 'users'
+        ? focusTarget.subTab
+        : 'users';
+
+    setSubTab(targetSub);
+
+    if (focusTarget.id && targetSub !== 'settings') {
+      if (targetSub === 'users') setSearch('');
+      if (targetSub === 'agencies') setAgencySearch('');
+      setPendingFocus({ id: focusTarget.id, subTab: targetSub, nonce: focusTarget.nonce });
+    } else {
+      onFocusConsumedRef.current?.(focusTarget.nonce);
+    }
+  }, [focusTarget]);
+
+  useEffect(() => {
+    if (!pendingFocus || !loaded || subTab !== pendingFocus.subTab) return;
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-focus-id="${CSS.escape(pendingFocus.id)}"]`);
+      if (el) {
+        triggerPulseElement(el, pendingFocus.subTab === 'types' ? 'card' : 'row');
+      } else {
+        onNotifyToast('info', 'The referenced record is no longer available.');
+      }
+      onFocusConsumedRef.current?.(pendingFocus.nonce);
+      setPendingFocus(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingFocus, loaded, subTab, users, accountTypes, agencies, onNotifyToast]);
 
   function openNewUser() {
     setEditingUser(null);
@@ -439,7 +503,7 @@ export function AdminModule({
                     .map((id) => accountTypes.find((t) => t.id === id)?.name)
                     .filter(Boolean);
                   return (
-                    <tr key={user.id} className="hover:bg-slate-50/70">
+                    <tr key={user.id} data-focus-id={user.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3">
                         <div className="font-medium text-slate-900">{user.fullName}</div>
                         <div className="text-xs text-slate-500">{user.position}</div>
@@ -490,7 +554,7 @@ export function AdminModule({
       {subTab === 'types' && (
         <div className="grid md:grid-cols-2 gap-4">
           {accountTypes.map((type) => (
-            <div key={type.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <div key={type.id} data-focus-id={type.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900">{type.name}</h2>
@@ -568,7 +632,7 @@ export function AdminModule({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredAgencies.map((ag) => (
-                  <tr key={ag.id} className="hover:bg-slate-50/70">
+                  <tr key={ag.id} data-focus-id={ag.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3 font-medium text-slate-900">{ag.name}</td>
                     <td className="px-4 py-3 text-xs font-mono text-slate-700">{ag.acronym || '—'}</td>
                     <td className="px-4 py-3 text-xs text-slate-500">{ag.description || '—'}</td>

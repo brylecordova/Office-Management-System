@@ -38,7 +38,10 @@ export function DashboardHome({
 }: {
   userName: string;
   permissions: EffectivePermissions;
-  onNavigate: (tab: string) => void;
+  onNavigate: (
+    tab: string,
+    options?: { id?: string | null; subTab?: string | null; filter?: string | null },
+  ) => void;
   refreshSignal: number;
 }) {
   const [data, setData] = useState<SummaryResponse | null>(null);
@@ -115,53 +118,151 @@ export function DashboardHome({
       {data && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Active Walk-Ins</div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                  {data.stats.activeWalkIns}
-                </span>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  of {data.stats.totalWalkIns} recorded
-                </span>
-              </div>
-            </div>
+            {(() => {
+              const canWalkIn = permissions.isSuperAdmin || permissions.modules.walkIn.access;
+              const canQueue = permissions.isSuperAdmin || permissions.modules.queuing.access;
+              const canInv = permissions.isSuperAdmin || permissions.modules.inventory.access;
+              const canAdmin = permissions.isSuperAdmin;
+              const interactiveCls =
+                'text-left bg-white border border-slate-200 rounded-xl p-5 transition-all hover:border-blue-400 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer group';
+              const staticCls = 'text-left bg-white border border-slate-200 rounded-xl p-5';
 
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Queue Waiting</div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                  {data.stats.waitingTicketsTotal}
-                </span>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  across {data.stats.stationCount} stations
-                </span>
-              </div>
-            </div>
+              return (
+                <>
+                  {canWalkIn ? (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('walkIn', { subTab: 'desk' })}
+                      className={interactiveCls}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500 group-hover:text-blue-700">
+                        <span>Active Walk-Ins</span>
+                        <i className="fa-solid fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+                      </div>
+                      <div className="mt-2 flex items-baseline gap-2">
+                        <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                          {data.stats.activeWalkIns}
+                        </span>
+                        <span className="text-xs text-slate-500 tabular-nums">
+                          of {data.stats.totalWalkIns} recorded
+                        </span>
+                      </div>
+                    </button>
+                  ) : (
+                    <div className={staticCls}>
+                      <div className="text-xs font-medium text-slate-500">Active Walk-Ins</div>
+                      <div className="mt-2 flex items-baseline gap-2">
+                        <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                          {data.stats.activeWalkIns}
+                        </span>
+                        <span className="text-xs text-slate-500 tabular-nums">
+                          of {data.stats.totalWalkIns} recorded
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Supply Alerts</div>
-              <div className="mt-2 flex items-baseline gap-3">
-                <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                  {data.stats.criticalStockCount + data.stats.restockStockCount}
-                </span>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  {data.stats.criticalStockCount} critical · {data.stats.restockStockCount} restock
-                </span>
-              </div>
-            </div>
+                  {canQueue ? (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('queuing')}
+                      className={interactiveCls}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500 group-hover:text-blue-700">
+                        <span>Queue Waiting</span>
+                        <i className="fa-solid fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+                      </div>
+                      <div className="mt-2 flex items-baseline gap-2">
+                        <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                          {data.stats.waitingTicketsTotal}
+                        </span>
+                        <span className="text-xs text-slate-500 tabular-nums">
+                          across {data.stats.stationCount} stations
+                        </span>
+                      </div>
+                    </button>
+                  ) : (
+                    <div className={staticCls}>
+                      <div className="text-xs font-medium text-slate-500">Queue Waiting</div>
+                      <div className="mt-2 flex items-baseline gap-2">
+                        <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                          {data.stats.waitingTicketsTotal}
+                        </span>
+                        <span className="text-xs text-slate-500 tabular-nums">
+                          across {data.stats.stationCount} stations
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Active Staff</div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                  {data.stats.activeUsers}
-                </span>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  {data.stats.lockedUsers > 0 ? `${data.stats.lockedUsers} locked` : 'none locked'}
-                </span>
-              </div>
-            </div>
+                  {canInv ? (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('inventory', { subTab: 'stock', filter: 'low' })}
+                      className={interactiveCls}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500 group-hover:text-blue-700">
+                        <span>Supply Alerts</span>
+                        <i className="fa-solid fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+                      </div>
+                      <div className="mt-2 flex items-baseline gap-3">
+                        <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                          {data.stats.criticalStockCount + data.stats.restockStockCount}
+                        </span>
+                        <span className="text-xs text-slate-500 tabular-nums">
+                          {data.stats.criticalStockCount} critical · {data.stats.restockStockCount} restock
+                        </span>
+                      </div>
+                    </button>
+                  ) : (
+                    <div className={staticCls}>
+                      <div className="text-xs font-medium text-slate-500">Supply Alerts</div>
+                      <div className="mt-2 flex items-baseline gap-3">
+                        <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                          {data.stats.criticalStockCount + data.stats.restockStockCount}
+                        </span>
+                        <span className="text-xs text-slate-500 tabular-nums">
+                          {data.stats.criticalStockCount} critical · {data.stats.restockStockCount} restock
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {canAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('admin', { subTab: 'users' })}
+                      className={interactiveCls}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500 group-hover:text-blue-700">
+                        <span>Active Staff</span>
+                        <i className="fa-solid fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+                      </div>
+                      <div className="mt-2 flex items-baseline gap-2">
+                        <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                          {data.stats.activeUsers}
+                        </span>
+                        <span className="text-xs text-slate-500 tabular-nums">
+                          {data.stats.lockedUsers > 0 ? `${data.stats.lockedUsers} locked` : 'none locked'}
+                        </span>
+                      </div>
+                    </button>
+                  ) : (
+                    <div className={staticCls}>
+                      <div className="text-xs font-medium text-slate-500">Active Staff</div>
+                      <div className="mt-2 flex items-baseline gap-2">
+                        <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                          {data.stats.activeUsers}
+                        </span>
+                        <span className="text-xs text-slate-500 tabular-nums">
+                          {data.stats.lockedUsers > 0 ? `${data.stats.lockedUsers} locked` : 'none locked'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           <div className="grid lg:grid-cols-12 gap-6 items-start">
@@ -190,6 +291,7 @@ export function DashboardHome({
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {data.recentWalkIns.map((wk) => {
+                      const canWalkIn = permissions.isSuperAdmin || permissions.modules.walkIn.access;
                       const rowTone =
                         wk.overallStatus === 'completed'
                           ? 'bg-emerald-50/55 hover:bg-emerald-50'
@@ -198,8 +300,30 @@ export function DashboardHome({
                             : wk.overallStatus === 'accepted'
                               ? 'bg-sky-50/55 hover:bg-sky-50'
                               : 'bg-amber-50/55 hover:bg-amber-50';
+                      const openWalkIn = () => {
+                        if (canWalkIn) onNavigate('walkIn', { id: wk.id, subTab: 'desk' });
+                      };
                       return (
-                        <tr key={wk.id} className={`transition-colors ${rowTone}`}>
+                        <tr
+                          key={wk.id}
+                          onClick={canWalkIn ? openWalkIn : undefined}
+                          role={canWalkIn ? 'button' : undefined}
+                          tabIndex={canWalkIn ? 0 : undefined}
+                          onKeyDown={
+                            canWalkIn
+                              ? (e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    openWalkIn();
+                                  }
+                                }
+                              : undefined
+                          }
+                          title={canWalkIn ? `Open and highlight ${wk.fullName}` : undefined}
+                          className={`transition-colors ${rowTone} ${
+                            canWalkIn ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500' : ''
+                          }`}
+                        >
                           <td className="px-5 py-3">
                             <div className="font-medium text-slate-900 whitespace-nowrap">{wk.fullName}</div>
                             <div className="text-xs text-slate-500 font-mono tabular-nums whitespace-nowrap">
@@ -252,19 +376,40 @@ export function DashboardHome({
                   )}
                 </div>
                 <div className="divide-y divide-slate-100">
-                  {data.stations.map((stn) => (
-                    <div key={stn.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-slate-900 truncate">{stn.name}</div>
-                        <div className="text-xs text-slate-500 tabular-nums">
-                          Prefix {stn.prefix} · {stn.waitingCount} waiting
+                  {data.stations.map((stn) => {
+                    const canQueue = permissions.isSuperAdmin || permissions.modules.queuing.access;
+                    return canQueue ? (
+                      <button
+                        key={stn.id}
+                        type="button"
+                        onClick={() => onNavigate('queuing', { id: stn.id })}
+                        title={`Open and highlight ${stn.name}`}
+                        className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-blue-50/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-slate-900 truncate">{stn.name}</div>
+                          <div className="text-xs text-slate-500 tabular-nums">
+                            Prefix {stn.prefix} · {stn.waitingCount} waiting
+                          </div>
+                        </div>
+                        <div className="font-mono text-lg font-semibold text-blue-700 tabular-nums shrink-0">
+                          {stn.currentTicketCode || '—'}
+                        </div>
+                      </button>
+                    ) : (
+                      <div key={stn.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-slate-900 truncate">{stn.name}</div>
+                          <div className="text-xs text-slate-500 tabular-nums">
+                            Prefix {stn.prefix} · {stn.waitingCount} waiting
+                          </div>
+                        </div>
+                        <div className="font-mono text-lg font-semibold text-blue-700 tabular-nums shrink-0">
+                          {stn.currentTicketCode || '—'}
                         </div>
                       </div>
-                      <div className="font-mono text-lg font-semibold text-blue-700 tabular-nums shrink-0">
-                        {stn.currentTicketCode || '—'}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
 
@@ -283,12 +428,32 @@ export function DashboardHome({
                 </div>
                 <div className="divide-y divide-slate-100">
                   {data.lowStockItems.map((item) => {
+                    const canInv = permissions.isSuperAdmin || permissions.modules.inventory.access;
                     const status = classifyStockStatus(
                       item.quantity,
                       item.restockAmount,
                       item.criticalAmount,
                     );
-                    return (
+                    return canInv ? (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onNavigate('inventory', { id: item.id, subTab: 'stock' })}
+                        title={`Open and highlight ${item.name}`}
+                        className="w-full px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-blue-50/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-slate-900 truncate">{item.name}</div>
+                          <div className="text-xs text-slate-500 font-mono tabular-nums">
+                            {item.quantity} {item.unit} left
+                          </div>
+                        </div>
+                        <StatusText
+                          tone={status === 'critical' ? 'danger' : 'warning'}
+                          label={status === 'critical' ? 'Critical Low' : 'Restock Soon'}
+                        />
+                      </button>
+                    ) : (
                       <div key={item.id} className="px-5 py-3 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="text-sm font-medium text-slate-900 truncate">{item.name}</div>

@@ -1,18 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, readFileAsDataUrl } from '../api.ts';
-import type { AccountProfileStats, UserPublic } from '../types.ts';
+import type { AccountProfileStats, EffectivePermissions, UserPublic } from '../types.ts';
 import { formatDurationSeconds, formatServerDateTime } from '../utils/officeLogic.ts';
 import { FieldFeedback, InlineAlert, SafeImage } from './UiPrimitives.tsx';
 
 export function AccountPanel({
   user,
+  permissions,
   refreshSignal,
   onUserUpdated,
+  onNavigate,
   onNotifyToast,
 }: {
   user: UserPublic;
+  permissions?: EffectivePermissions;
   refreshSignal: number;
   onUserUpdated: (next: UserPublic) => void;
+  onNavigate?: (
+    tab: string,
+    options?: { id?: string | null; subTab?: string | null; filter?: string | null },
+  ) => void;
   onNotifyToast: (tone: 'success' | 'error' | 'info', message: string) => void;
 }) {
   const [stats, setStats] = useState<AccountProfileStats | null>(null);
@@ -223,77 +230,131 @@ export function AccountPanel({
           </div>
         ) : stats ? (
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Walk-In Clients Handled</div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                  {stats.walkInsHandled}
-                </span>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  {stats.walkInsCompleted} done · {stats.walkInsActive} active
-                </span>
-              </div>
-            </div>
+            {(() => {
+              const canWalkIn = !permissions || permissions.isSuperAdmin || permissions.modules.walkIn.access;
+              const canQueue = !permissions || permissions.isSuperAdmin || permissions.modules.queuing.access;
+              const canInv = !permissions || permissions.isSuperAdmin || permissions.modules.inventory.access;
+              const baseCard = 'text-left bg-white border border-slate-200 rounded-xl p-5';
+              const linkCard = `${baseCard} transition-all hover:border-blue-400 hover:shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 group`;
+              const makeCard = (
+                enabled: boolean,
+                tab: string,
+                options: { subTab?: string; filter?: string } | undefined,
+                title: string,
+                body: React.ReactNode,
+              ) =>
+                enabled && onNavigate ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(tab, options)}
+                    className={linkCard}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500 group-hover:text-blue-700">
+                      <span>{title}</span>
+                      <i className="fa-solid fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+                    </div>
+                    {body}
+                  </button>
+                ) : (
+                  <div className={baseCard}>
+                    <div className="text-xs font-medium text-slate-500">{title}</div>
+                    {body}
+                  </div>
+                );
 
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Avg. Walk-In Duration</div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                  {stats.avgHandlingSeconds > 0 ? formatDurationSeconds(stats.avgHandlingSeconds) : '—'}
-                </span>
-                <span className="text-xs text-slate-500">per completed</span>
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Internal Requests Inbox</div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                  {stats.requestsReceived}
-                </span>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  {stats.requestsPending} open · {stats.requestsCompleted} done
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Requests Sent by You</div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                  {stats.requestsSent}
-                </span>
-                <span className="text-xs text-slate-500">office tasks</span>
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Queue Stations Assigned</div>
-              <div className="mt-2 text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                {stats.queueStationsAssigned}
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Inventory Actions Logged</div>
-              <div className="mt-2 text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                {stats.inventoryActions}
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Supplies Assigned to You</div>
-              <div className="mt-2 text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                {stats.inventoryAssignedItems}
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="text-xs font-medium text-slate-500">Chat Messages Sent</div>
-              <div className="mt-2 text-3xl font-semibold text-slate-900 font-mono tabular-nums">
-                {stats.chatMessagesSent}
-              </div>
-            </div>
+              return (
+                <>
+                  {makeCard(
+                    canWalkIn,
+                    'walkIn',
+                    { subTab: 'desk' },
+                    'Walk-In Clients Handled',
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                        {stats.walkInsHandled}
+                      </span>
+                      <span className="text-xs text-slate-500 tabular-nums">
+                        {stats.walkInsCompleted} done · {stats.walkInsActive} active
+                      </span>
+                    </div>,
+                  )}
+                  {makeCard(
+                    canWalkIn,
+                    'walkIn',
+                    { subTab: 'logs' },
+                    'Avg. Walk-In Duration',
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                        {stats.avgHandlingSeconds > 0 ? formatDurationSeconds(stats.avgHandlingSeconds) : '—'}
+                      </span>
+                      <span className="text-xs text-slate-500">per completed</span>
+                    </div>,
+                  )}
+                  {makeCard(
+                    true,
+                    'requests',
+                    { subTab: 'inbox' },
+                    'Internal Requests Inbox',
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                        {stats.requestsReceived}
+                      </span>
+                      <span className="text-xs text-slate-500 tabular-nums">
+                        {stats.requestsPending} open · {stats.requestsCompleted} done
+                      </span>
+                    </div>,
+                  )}
+                  {makeCard(
+                    true,
+                    'requests',
+                    { subTab: 'sent' },
+                    'Requests Sent by You',
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                        {stats.requestsSent}
+                      </span>
+                      <span className="text-xs text-slate-500">office tasks</span>
+                    </div>,
+                  )}
+                  {makeCard(
+                    canQueue,
+                    'queuing',
+                    undefined,
+                    'Queue Stations Assigned',
+                    <div className="mt-2 text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                      {stats.queueStationsAssigned}
+                    </div>,
+                  )}
+                  {makeCard(
+                    canInv,
+                    'inventory',
+                    { subTab: 'logs' },
+                    'Inventory Actions Logged',
+                    <div className="mt-2 text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                      {stats.inventoryActions}
+                    </div>,
+                  )}
+                  {makeCard(
+                    canInv,
+                    'inventory',
+                    { subTab: 'stock' },
+                    'Supplies Assigned to You',
+                    <div className="mt-2 text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                      {stats.inventoryAssignedItems}
+                    </div>,
+                  )}
+                  {makeCard(
+                    true,
+                    'chat',
+                    undefined,
+                    'Chat Messages Sent',
+                    <div className="mt-2 text-3xl font-semibold text-slate-900 font-mono tabular-nums">
+                      {stats.chatMessagesSent}
+                    </div>,
+                  )}
+                </>
+              );
+            })()}
           </div>
         ) : null}
       </section>

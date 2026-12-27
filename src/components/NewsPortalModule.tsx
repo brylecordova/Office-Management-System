@@ -10,7 +10,7 @@ import { Modal, SafeImage } from './UiPrimitives.tsx';
  * - Middle: Fade-in / fade-out carousel supporting image, video, and PDF with blurred full-width background fill
  * - Bottom: Scrolling marquee for announcements, reminders, and news text
  */
-export function NewsPortalDisplay({ onBack }: { onBack?: () => void }) {
+export function NewsPortalDisplay() {
   const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
   const [media, setMedia] = useState<PortalMedia[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
@@ -96,15 +96,6 @@ export function NewsPortalDisplay({ onBack }: { onBack?: () => void }) {
               })}
             </div>
           </div>
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="px-3 py-1.5 text-xs font-medium text-slate-300 border border-slate-700 hover:bg-slate-800 rounded-md"
-            >
-              Exit
-            </button>
-          )}
         </div>
       </header>
 

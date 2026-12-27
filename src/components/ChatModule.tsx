@@ -3,12 +3,18 @@ import { apiRequest } from '../api.ts';
 import type {
   ChatMessage,
   ChatUnreadSummary,
+  NavigationFocus,
   TaggedRequestRef,
   UserPublic,
 } from '../types.ts';
 import { buildDmChannelId, formatServerTimeOnly } from '../utils/officeLogic.ts';
 import { SearchableSelect } from './SearchableSelect.tsx';
-import { TaggedRequestCard, Tooltip, UserAvatar } from './UiPrimitives.tsx';
+import {
+  TaggedRequestCard,
+  Tooltip,
+  triggerPulseElement,
+  UserAvatar,
+} from './UiPrimitives.tsx';
 
 export function ChatModule({
   currentUser,
@@ -16,6 +22,8 @@ export function ChatModule({
   incomingMessage,
   chatUnread,
   refreshSignal,
+  focusTarget,
+  onFocusConsumed,
   onMarkChannelRead,
   onOpenRequest,
   onNotifyToast,
@@ -25,6 +33,8 @@ export function ChatModule({
   incomingMessage: ChatMessage | null;
   chatUnread: ChatUnreadSummary;
   refreshSignal?: number;
+  focusTarget?: NavigationFocus | null;
+  onFocusConsumed?: (nonce: number) => void;
   onMarkChannelRead: (channelId: string) => void;
   onOpenRequest?: (requestId: string) => void;
   onNotifyToast: (tone: 'success' | 'error' | 'info', message: string) => void;
@@ -41,13 +51,19 @@ export function ChatModule({
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [unreadCutoffAt, setUnreadCutoffAt] = useState<string | null>(null);
   const [firstUnreadMsgId, setFirstUnreadMsgId] = useState<string | null>(null);
-  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+
+  const [pendingFocus, setPendingFocus] = useState<{ channelId: string; nonce: number } | null>(null);
+  const [loadedChannelId, setLoadedChannelId] = useState<string | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const msgRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const suppressBottomScrollRef = useRef(false);
+  const lastHandledNonceRef = useRef<number | null>(null);
   const onMarkReadRef = useRef(onMarkChannelRead);
   onMarkReadRef.current = onMarkChannelRead;
+  const onFocusConsumedRef = useRef(onFocusConsumed);
+  onFocusConsumedRef.current = onFocusConsumed;
 
   const channelId = recipientId ? buildDmChannelId(currentUser.id, recipientId) : 'general';
   const selectedColleague = allUsers.find((u) => u.id === recipientId) || null;
@@ -55,7 +71,6 @@ export function ChatModule({
   const loadMessages = useCallback(async () => {
     setLoading(true);
     setReplyingTo(null);
-    setHighlightedMsgId(null);
     try {
       const res = await apiRequest<{ messages: ChatMessage[]; lastReadAt?: string | null }>(
         `/api/chat/messages?channelId=${encodeURIComponent(channelId)}`,
@@ -68,9 +83,11 @@ export function ChatModule({
       setUnreadCutoffAt(firstUnread ? cursor || '' : null);
       setFirstUnreadMsgId(firstUnread ? firstUnread.id : null);
       setMessages(list);
+      setLoadedChannelId(channelId);
       onMarkReadRef.current(channelId);
     } catch (err) {
       onNotifyToast('error', (err as Error).message);
+      setLoadedChannelId(channelId);
     } finally {
       setLoading(false);
     }
@@ -87,6 +104,36 @@ export function ChatModule({
   }, [refreshSignal]);
 
   useEffect(() => {
+    if (!focusTarget || focusTarget.nonce === lastHandledNonceRef.current) return;
+    lastHandledNonceRef.current = focusTarget.nonce;
+
+    const targetCh = focusTarget.id || '';
+    if (!targetCh) {
+      onFocusConsumedRef.current?.(focusTarget.nonce);
+      return;
+    }
+
+    if (targetCh === 'general') {
+      suppressBottomScrollRef.current = true;
+      setRecipientId('');
+      setPendingFocus({ channelId: 'general', nonce: focusTarget.nonce });
+    } else if (targetCh.startsWith('dm:')) {
+      const parts = targetCh.slice(3).split(':');
+      const otherId = parts.find((id) => id && id !== currentUser.id) || '';
+      if (otherId) {
+        const expectedCh = buildDmChannelId(currentUser.id, otherId);
+        suppressBottomScrollRef.current = true;
+        setRecipientId(otherId);
+        setPendingFocus({ channelId: expectedCh, nonce: focusTarget.nonce });
+      } else {
+        onFocusConsumedRef.current?.(focusTarget.nonce);
+      }
+    } else {
+      onFocusConsumedRef.current?.(focusTarget.nonce);
+    }
+  }, [focusTarget, currentUser.id]);
+
+  useEffect(() => {
     if (!incomingMessage || incomingMessage.channelId !== channelId) return;
     setMessages((prev) => {
       if (prev.some((m) => m.id === incomingMessage.id)) return prev;
@@ -98,23 +145,38 @@ export function ChatModule({
   }, [incomingMessage, channelId, currentUser.id]);
 
   useEffect(() => {
+    if (suppressBottomScrollRef.current || pendingFocus) return;
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+  }, [messages.length, pendingFocus]);
 
   useEffect(() => {
-    if (!highlightedMsgId) return;
-    const t = setTimeout(() => setHighlightedMsgId(null), 1600);
-    return () => clearTimeout(t);
-  }, [highlightedMsgId]);
+    if (!pendingFocus || loading || loadedChannelId !== pendingFocus.channelId) return;
+    const frame = requestAnimationFrame(() => {
+      const targetMsgId = firstUnreadMsgId || messages[messages.length - 1]?.id || null;
+      if (targetMsgId) {
+        const bubbleEl =
+          document.querySelector(`[data-focus-msg="${CSS.escape(targetMsgId)}"]`) ||
+          msgRefs.current.get(targetMsgId) ||
+          null;
+        triggerPulseElement(bubbleEl, 'card');
+      }
+      suppressBottomScrollRef.current = false;
+      onFocusConsumedRef.current?.(pendingFocus.nonce);
+      setPendingFocus(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingFocus, loading, loadedChannelId, firstUnreadMsgId, messages]);
 
   function jumpToMessage(messageId: string) {
-    const el = msgRefs.current.get(messageId);
-    if (!el) {
+    const bubbleEl =
+      document.querySelector(`[data-focus-msg="${CSS.escape(messageId)}"]`) ||
+      msgRefs.current.get(messageId) ||
+      null;
+    if (!bubbleEl) {
       onNotifyToast('info', 'Original message is outside the loaded history.');
       return;
     }
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setHighlightedMsgId(messageId);
+    triggerPulseElement(bubbleEl, 'card');
   }
 
   function startReply(msg: ChatMessage) {
@@ -399,7 +461,6 @@ export function ChatModule({
                   !isMine &&
                   unreadCutoffAt !== null &&
                   (unreadCutoffAt === '' || msg.createdAt > unreadCutoffAt);
-                const isHighlighted = highlightedMsgId === msg.id;
 
                 return (
                   <div key={msg.id}>
@@ -436,13 +497,14 @@ export function ChatModule({
                         }`}
                       >
                         <div
-                          className={`min-w-0 px-4 py-2.5 rounded-2xl text-sm leading-relaxed break-words transition-shadow ${
+                          data-focus-msg={msg.id}
+                          className={`min-w-0 px-4 py-2.5 rounded-2xl text-sm leading-relaxed break-words transition-colors ${
                             isMine
                               ? 'bg-blue-700 text-white rounded-br-sm'
                               : isNewUnread
                                 ? 'bg-blue-50 text-slate-900 border border-blue-200 rounded-bl-sm'
                                 : 'bg-slate-100 text-slate-900 border border-slate-200 rounded-bl-sm'
-                          } ${isHighlighted ? 'ring-2 ring-blue-500 ring-offset-2' : ''}`}
+                          }`}
                         >
                           {msg.replyTo && (
                             <button

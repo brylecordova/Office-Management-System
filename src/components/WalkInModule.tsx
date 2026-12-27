@@ -4,6 +4,7 @@ import type {
   AgencyRecord,
   CertificateTemplate,
   EffectivePermissions,
+  NavigationFocus,
   PaginatedResult,
   UserPublic,
   WalkInTransaction,
@@ -18,7 +19,13 @@ import {
 } from '../utils/officeLogic.ts';
 import { CertificateModal, CertificateSheet } from './CertificateModal.tsx';
 import { SearchableSelect } from './SearchableSelect.tsx';
-import { FieldFeedback, Modal, PaginationBar, StatusText } from './UiPrimitives.tsx';
+import {
+  FieldFeedback,
+  Modal,
+  PaginationBar,
+  StatusText,
+  triggerPulseElement,
+} from './UiPrimitives.tsx';
 import { VisitorKiosk } from './VisitorKiosk.tsx';
 
 function LiveTimer({ startIso }: { startIso: string }) {
@@ -94,12 +101,16 @@ export function WalkInModule({
   permissions,
   allUsers,
   refreshSignal,
+  focusTarget,
+  onFocusConsumed,
   onNotifyToast,
 }: {
   currentUser: UserPublic;
   permissions: EffectivePermissions;
   allUsers: UserPublic[];
   refreshSignal: number;
+  focusTarget?: NavigationFocus | null;
+  onFocusConsumed?: (nonce: number) => void;
   onNotifyToast: (tone: 'success' | 'error' | 'info', message: string) => void;
 }) {
   const isWalkInAdmin = permissions.isSuperAdmin || permissions.modules.walkIn.isAdmin;
@@ -123,7 +134,16 @@ export function WalkInModule({
   const [limit, setLimit] = useState('15');
   const [loading, setLoading] = useState(true);
   const [busyEntryKey, setBusyEntryKey] = useState<string | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<{ id: string; nonce: number } | null>(() =>
+    focusTarget?.id ? { id: focusTarget.id, nonce: focusTarget.nonce } : null,
+  );
+  const [readyHighlight, setReadyHighlight] = useState<{ id: string; nonce: number } | null>(null);
   const hasLoadedRef = useRef(false);
+  const lastHandledNonceRef = useRef<number | null>(focusTarget?.id ? focusTarget.nonce : null);
+  const suppressPageLoadRef = useRef<number | null>(null);
+  const fetchSeqRef = useRef(0);
+  const onFocusConsumedRef = useRef(onFocusConsumed);
+  onFocusConsumedRef.current = onFocusConsumed;
 
   // Registration Modal
   const [regOpen, setRegOpen] = useState(false);
@@ -159,6 +179,11 @@ export function WalkInModule({
   }, []);
 
   const loadTransactions = useCallback(async (silent = false) => {
+    if (!pendingFocus && suppressPageLoadRef.current !== null && suppressPageLoadRef.current === page) {
+      suppressPageLoadRef.current = null;
+      return;
+    }
+    const seq = ++fetchSeqRef.current;
     if (!silent && !hasLoadedRef.current) setLoading(true);
     try {
       const qs = new URLSearchParams({
@@ -171,17 +196,42 @@ export function WalkInModule({
         dateTo,
         mineOnly: subTab === 'desk' && mineOnly ? 'true' : 'false',
       });
-      const res = await apiRequest<PaginatedResult<WalkInTransaction>>(
+      if (pendingFocus) {
+        qs.set('focusId', pendingFocus.id);
+      }
+      const res = await apiRequest<PaginatedResult<WalkInTransaction> & { focusFound?: boolean }>(
         `/api/walk-in/transactions?${qs.toString()}`,
       );
+      if (seq !== fetchSeqRef.current) return;
       setTxPage(res);
       hasLoadedRef.current = true;
+      if (pendingFocus) {
+        const target = pendingFocus;
+        setPendingFocus(null);
+        if (res.page !== page) {
+          suppressPageLoadRef.current = res.page;
+          setPage(res.page);
+        }
+        if (res.focusFound === false) {
+          onNotifyToast('info', 'That walk-in record is no longer available.');
+          onFocusConsumedRef.current?.(target.nonce);
+        } else {
+          setReadyHighlight(target);
+        }
+      }
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       if (!silent) onNotifyToast('error', (err as Error).message);
+      if (pendingFocus) {
+        onFocusConsumedRef.current?.(pendingFocus.nonce);
+        setPendingFocus(null);
+      }
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [page, limit, search, statusFilter, targetFilter, dateFrom, dateTo, mineOnly, subTab, onNotifyToast]);
+  }, [page, limit, search, statusFilter, targetFilter, dateFrom, dateTo, mineOnly, subTab, pendingFocus, onNotifyToast]);
 
   useEffect(() => {
     void loadTargetsAndTemplate();
@@ -190,6 +240,53 @@ export function WalkInModule({
   useEffect(() => {
     void loadTransactions(hasLoadedRef.current);
   }, [loadTransactions, refreshSignal]);
+
+  useEffect(() => {
+    if (!focusTarget || focusTarget.nonce === lastHandledNonceRef.current) return;
+    lastHandledNonceRef.current = focusTarget.nonce;
+
+    const nextSubTab =
+      focusTarget.subTab === 'logs'
+        ? 'logs'
+        : focusTarget.subTab === 'kiosk'
+          ? 'kiosk'
+          : focusTarget.subTab === 'certificate' && isWalkInAdmin
+            ? 'certificate'
+            : 'desk';
+
+    if (focusTarget.id) {
+      setSubTab(nextSubTab === 'logs' ? 'logs' : 'desk');
+      setSearch('');
+      setStatusFilter('all');
+      setTargetFilter('all');
+      setDateFrom('');
+      setDateTo('');
+      setMineOnly(false);
+      setPendingFocus({ id: focusTarget.id, nonce: focusTarget.nonce });
+    } else {
+      setSubTab(nextSubTab);
+      if (focusTarget.filter) {
+        setStatusFilter(focusTarget.filter);
+        setPage(1);
+      }
+      onFocusConsumedRef.current?.(focusTarget.nonce);
+    }
+  }, [focusTarget, isWalkInAdmin]);
+
+  useEffect(() => {
+    if (!readyHighlight || loading || (subTab !== 'desk' && subTab !== 'logs')) return;
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-focus-id="${CSS.escape(readyHighlight.id)}"]`);
+      if (el) {
+        triggerPulseElement(el, subTab === 'logs' ? 'row' : 'card');
+      } else {
+        onNotifyToast('info', 'The referenced walk-in record could not be located on this page.');
+      }
+      onFocusConsumedRef.current?.(readyHighlight.nonce);
+      setReadyHighlight(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [readyHighlight, loading, subTab, txPage.items, onNotifyToast]);
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
@@ -634,6 +731,7 @@ export function WalkInModule({
                 return (
                   <div
                     key={tx.id}
+                    data-focus-id={tx.id}
                     className={`p-4 sm:p-5 rounded-xl border transition-colors duration-200 ${txTheme.card}`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
@@ -810,7 +908,11 @@ export function WalkInModule({
                     const totalSec = tx.entries.reduce((s, e) => s + (e.durationSeconds || 0), 0);
                     const txTheme = getWalkInTheme(tx.overallStatus);
                     return (
-                      <tr key={tx.id} className={`transition-colors duration-200 ${txTheme.row}`}>
+                      <tr
+                        key={tx.id}
+                        data-focus-id={tx.id}
+                        className={`transition-colors duration-200 ${txTheme.row}`}
+                      >
                         <td className="px-4 py-3 font-mono text-xs text-slate-700 whitespace-nowrap tabular-nums">
                           {tx.referenceCode}
                         </td>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, createOfficeWebSocket, setAuthToken, setSecurityHandlers } from './api.ts';
 import { AccountPanel } from './components/AccountPanel.tsx';
 import { AdminModule } from './components/AdminModule.tsx';
@@ -29,6 +29,7 @@ import type {
   ChatUnreadSummary,
   CompanySettings,
   EffectivePermissions,
+  NavigationFocus,
   UserPublic,
 } from './types.ts';
 import { formatServerDateTime } from './utils/officeLogic.ts';
@@ -48,7 +49,10 @@ type NavTab =
 
 function detectInitialMode(): { mode: PublicMode; stationId: string } {
   if (typeof window === 'undefined') return { mode: 'none', stationId: '' };
-  if (window.location.hash === '#it-unlock' || window.location.pathname === '/it-support-unlock') {
+  if (
+    window.location.pathname === '/it-unlock-911-4DN' ||
+    window.location.pathname === '/it-unlock-911-4DN/'
+  ) {
     return { mode: 'it-unlock', stationId: '' };
   }
   const params = new URLSearchParams(window.location.search);
@@ -90,7 +94,10 @@ export default function App() {
     totalUnread: 0,
   });
   const [refreshSignal, setRefreshSignal] = useState(0);
-  const [focusRequestId, setFocusRequestId] = useState<string | null>(null);
+  const [navFocus, setNavFocus] = useState<NavigationFocus | null>(null);
+  const notifContainerRef = useRef<HTMLDivElement>(null);
+  const permissionsRef = useRef<EffectivePermissions | null>(null);
+  permissionsRef.current = permissions;
   const [toast, setToast] = useState<{
     id: number;
     tone: 'success' | 'error' | 'warning' | 'info';
@@ -105,6 +112,67 @@ export default function App() {
     [],
   );
 
+  const canAccessTab = useCallback((tab: NavTab, perms: EffectivePermissions | null): boolean => {
+    if (!perms) return false;
+    if (perms.isSuperAdmin) return true;
+    if (tab === 'walkIn') return perms.modules.walkIn.access;
+    if (tab === 'queuing') return perms.modules.queuing.access;
+    if (tab === 'newsPortal') return perms.modules.newsPortal.access;
+    if (tab === 'inventory') return perms.modules.inventory.access;
+    if (tab === 'admin') return false;
+    return true;
+  }, []);
+
+  const navigateToTarget = useCallback(
+    (
+      module: NavTab,
+      options?: { id?: string | null; subTab?: string | null; filter?: string | null },
+    ) => {
+      if (!canAccessTab(module, permissionsRef.current)) {
+        notifyToast('warning', 'You do not have permission to access that module.');
+        return;
+      }
+      setActiveTab(module);
+      setMobileMenuOpen(false);
+      setNotifOpen(false);
+      if (options?.id || options?.subTab || options?.filter) {
+        setNavFocus({
+          module,
+          id: options.id ?? null,
+          subTab: options.subTab ?? null,
+          filter: options.filter ?? null,
+          nonce: Date.now() + Math.random(),
+        });
+      } else {
+        setNavFocus(null);
+      }
+    },
+    [canAccessTab, notifyToast],
+  );
+
+  const clearNavFocus = useCallback((nonce: number) => {
+    setNavFocus((curr) => (curr && curr.nonce === nonce ? null : curr));
+  }, []);
+
+  // Close notifications dropdown on outside click or Escape key
+  useEffect(() => {
+    if (!notifOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (notifContainerRef.current && !notifContainerRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [notifOpen]);
+
   // Global secret shortcut: Ctrl+Shift+U / Cmd+Shift+U opens IT Support Unlock Panel
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -113,16 +181,9 @@ export default function App() {
         setPublicMode('it-unlock');
       }
     };
-    const onHashChange = () => {
-      if (window.location.hash === '#it-unlock') {
-        setPublicMode('it-unlock');
-      }
-    };
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('hashchange', onHashChange);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('hashchange', onHashChange);
     };
   }, []);
 
@@ -211,7 +272,15 @@ export default function App() {
         }
         notifyToast('info', note.title, () => {
           if (note.targetModule) {
-            setActiveTab(note.targetModule as NavTab);
+            navigateToTarget(note.targetModule as NavTab, {
+              id: note.relatedId,
+              subTab:
+                note.targetModule === 'inventory'
+                  ? 'stock'
+                  : note.targetModule === 'walkIn'
+                    ? 'desk'
+                    : null,
+            });
           }
         });
       } else if (event === 'chat:message') {
@@ -285,7 +354,7 @@ export default function App() {
       ws.close();
       clearInterval(heartbeat);
     };
-  }, [token, user, voiceEnabled, loadDirectoryAndNotifications, notifyToast]);
+  }, [token, user, voiceEnabled, loadDirectoryAndNotifications, notifyToast, navigateToTarget]);
 
   async function handleLogout() {
     try {
@@ -298,6 +367,7 @@ export default function App() {
     setUser(null);
     setPermissions(null);
     setActiveTab('dashboard');
+    setNavFocus(null);
   }
 
   async function handleNotificationClick(note: AppNotification) {
@@ -306,9 +376,18 @@ export default function App() {
       setNotifications((prev) => prev.map((n) => (n.id === note.id ? { ...n, read: true } : n)));
     }
     if (note.targetModule) {
-      setActiveTab(note.targetModule as NavTab);
+      navigateToTarget(note.targetModule as NavTab, {
+        id: note.relatedId,
+        subTab:
+          note.targetModule === 'inventory'
+            ? 'stock'
+            : note.targetModule === 'walkIn'
+              ? 'desk'
+              : null,
+      });
+    } else {
+      setNotifOpen(false);
     }
-    setNotifOpen(false);
   }
 
   async function handleMarkAllRead() {
@@ -317,10 +396,12 @@ export default function App() {
   }
 
   function exitPublicMode() {
-    if (window.location.hash === '#it-unlock') {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-    if (window.location.search) {
+    if (
+      window.location.pathname === '/it-unlock-911-4DN' ||
+      window.location.pathname === '/it-unlock-911-4DN/'
+    ) {
+      window.history.replaceState(null, '', '/');
+    } else if (window.location.search) {
       window.history.replaceState(null, '', window.location.pathname);
     }
     setPublicMode('none');
@@ -341,7 +422,7 @@ export default function App() {
     return <QueueTicketView stationId={ticketStationId} onBack={exitPublicMode} />;
   }
   if (publicMode === 'portal') {
-    return <NewsPortalDisplay onBack={exitPublicMode} />;
+    return <NewsPortalDisplay />;
   }
 
   if (lockedState) {
@@ -492,8 +573,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTab(overviewItem.id);
-                  setMobileMenuOpen(false);
+                  navigateToTarget(overviewItem.id);
                 }}
                 className={`w-full min-h-[40px] px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-3 transition-colors whitespace-nowrap ${
                   activeTab === overviewItem.id
@@ -524,8 +604,7 @@ export default function App() {
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        setActiveTab(item.id);
-                        setMobileMenuOpen(false);
+                        navigateToTarget(item.id);
                       }}
                       className={`w-full min-h-[40px] px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-3 transition-colors whitespace-nowrap ${
                         activeTab === item.id
@@ -557,8 +636,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              setActiveTab('account');
-              setMobileMenuOpen(false);
+              navigateToTarget('account');
             }}
             className="w-full flex items-center gap-3 text-left rounded-lg p-2 hover:bg-slate-800/80 transition-colors"
           >
@@ -624,7 +702,7 @@ export default function App() {
               </button>
             </Tooltip>
 
-            <div className="relative">
+            <div ref={notifContainerRef} className="relative">
               <button
                 type="button"
                 onClick={() => setNotifOpen((v) => !v)}
@@ -689,7 +767,7 @@ export default function App() {
             <DashboardHome
               userName={user.firstName}
               permissions={permissions}
-              onNavigate={(tab) => setActiveTab(tab as NavTab)}
+              onNavigate={(tab, options) => navigateToTarget(tab as NavTab, options)}
               refreshSignal={refreshSignal}
             />
           )}
@@ -699,6 +777,8 @@ export default function App() {
               permissions={permissions}
               allUsers={allUsers}
               refreshSignal={refreshSignal}
+              focusTarget={navFocus?.module === 'walkIn' ? navFocus : null}
+              onFocusConsumed={clearNavFocus}
               onNotifyToast={notifyToast}
             />
           )}
@@ -708,6 +788,8 @@ export default function App() {
               allUsers={allUsers}
               permissions={permissions}
               refreshSignal={refreshSignal}
+              focusTarget={navFocus?.module === 'queuing' ? navFocus : null}
+              onFocusConsumed={clearNavFocus}
               onNotifyToast={notifyToast}
             />
           )}
@@ -722,6 +804,8 @@ export default function App() {
               currentUser={user}
               permissions={permissions}
               refreshSignal={refreshSignal}
+              focusTarget={navFocus?.module === 'inventory' ? navFocus : null}
+              onFocusConsumed={clearNavFocus}
               onNotifyToast={notifyToast}
             />
           )}
@@ -731,7 +815,8 @@ export default function App() {
               permissions={permissions}
               allUsers={allUsers}
               refreshSignal={refreshSignal}
-              focusRequestId={focusRequestId}
+              focusTarget={navFocus?.module === 'requests' ? navFocus : null}
+              onFocusConsumed={clearNavFocus}
               onNotifyToast={notifyToast}
             />
           )}
@@ -742,11 +827,10 @@ export default function App() {
               incomingMessage={incomingChat}
               chatUnread={chatUnread}
               refreshSignal={refreshSignal}
+              focusTarget={navFocus?.module === 'chat' ? navFocus : null}
+              onFocusConsumed={clearNavFocus}
               onMarkChannelRead={markChatChannelRead}
-              onOpenRequest={(reqId) => {
-                setFocusRequestId(reqId);
-                setActiveTab('requests');
-              }}
+              onOpenRequest={(reqId) => navigateToTarget('requests', { id: reqId })}
               onNotifyToast={notifyToast}
             />
           )}
@@ -760,7 +844,9 @@ export default function App() {
           {activeTab === 'account' && (
             <AccountPanel
               user={user}
+              permissions={permissions}
               refreshSignal={refreshSignal}
+              onNavigate={(tab, options) => navigateToTarget(tab as NavTab, options)}
               onUserUpdated={(next) => {
                 setUser(next);
                 setAllUsers((prev) => prev.map((u) => (u.id === next.id ? next : u)));
@@ -770,6 +856,8 @@ export default function App() {
           )}
           {activeTab === 'admin' && permissions.isSuperAdmin && (
             <AdminModule
+              focusTarget={navFocus?.module === 'admin' ? navFocus : null}
+              onFocusConsumed={clearNavFocus}
               onDirectoryChanged={() => void loadDirectoryAndNotifications()}
               onSettingsUpdated={(s) => setCompanySettings(s)}
               onNotifyToast={notifyToast}
@@ -787,10 +875,7 @@ export default function App() {
           chatUnread={chatUnread}
           refreshSignal={refreshSignal}
           onMarkChannelRead={markChatChannelRead}
-          onOpenRequest={(reqId) => {
-            setFocusRequestId(reqId);
-            setActiveTab('requests');
-          }}
+          onOpenRequest={(reqId) => navigateToTarget('requests', { id: reqId })}
           onNotifyToast={notifyToast}
         />
       )}

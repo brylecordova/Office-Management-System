@@ -1210,7 +1210,18 @@ async function startServer(): Promise<void> {
       filtered = filtered.filter((w) => w.createdAt.slice(0, 10) <= dateTo);
     }
 
-    res.json(paginateSlice(filtered, page, limit));
+    const focusId = asSafeString(req.query.focusId, 120);
+    let effectivePage = page;
+    let focusFound = false;
+    if (focusId) {
+      const idx = filtered.findIndex((w) => w.id === focusId);
+      if (idx !== -1) {
+        effectivePage = Math.floor(idx / limit) + 1;
+        focusFound = true;
+      }
+    }
+
+    res.json({ ...paginateSlice(filtered, effectivePage, limit), focusFound });
   });
 
   app.post('/api/walk-in/transactions', requireAuth, requireModuleAccess('walkIn'), (req, res) => {
@@ -2233,7 +2244,18 @@ async function startServer(): Promise<void> {
       );
     }
 
-    res.json(paginateSlice(list, page, limit));
+    const focusId = asSafeString(req.query.focusId, 120);
+    let effectivePage = page;
+    let focusFound = false;
+    if (focusId) {
+      const idx = list.findIndex((r) => r.id === focusId);
+      if (idx !== -1) {
+        effectivePage = Math.floor(idx / limit) + 1;
+        focusFound = true;
+      }
+    }
+
+    res.json({ ...paginateSlice(list, effectivePage, limit), focusFound });
   });
 
   app.post('/api/requests', requireAuth, (req, res) => {

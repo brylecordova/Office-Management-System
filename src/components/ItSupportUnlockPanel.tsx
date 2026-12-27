@@ -6,7 +6,7 @@ import { StatusText } from './UiPrimitives.tsx';
 
 /**
  * Secret IT Support Account Unlock Panel.
- * Accessed via /#it-unlock or Ctrl+Shift+U (Cmd+Shift+U).
+ * Accessed via /it-unlock-911-4DN or Ctrl+Shift+U (Cmd+Shift+U).
  * Requires IT_SUPPORT_PASSCODE (or first-run passcode setup if unset).
  */
 export function ItSupportUnlockPanel({ onClose }: { onClose: () => void }) {
