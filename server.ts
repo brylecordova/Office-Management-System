@@ -2702,6 +2702,24 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
+  // Graceful fallback middleware if an external MongoDB connection drops at runtime
+  app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (
+      err.name === 'MongooseError' ||
+      err.name === 'MongoNetworkError' ||
+      err.message.includes('buffering timed out')
+    ) {
+      console.warn('[CivicDesk] Database offline — returning fallback response:', err.message);
+      if (req.method === 'GET') {
+        res.json(req.path.endsWith('s') || req.path.endsWith('s/') ? [] : {});
+        return;
+      }
+      res.status(503).json({ error: 'Service temporarily unavailable (database offline)' });
+      return;
+    }
+    next(err);
+  });
+
   // ---- HTTP + WEBSOCKET SERVER ----
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });

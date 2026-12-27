@@ -767,6 +767,7 @@ export async function initDatabase(): Promise<{ engine: 'mongodb' | 'local-json'
   const mongoUri = process.env.MONGODB_URI?.trim();
   if (mongoUri) {
     try {
+      mongoose.set('bufferCommands', false);
       await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
       mongoConnected = true;
       const existing = await MongoStateModel.findOne({ key: 'primary' }).lean();
