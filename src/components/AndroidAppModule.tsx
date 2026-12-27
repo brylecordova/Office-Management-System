@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, getAuthToken } from '../api.ts';
 import type { AndroidAppRelease, EffectivePermissions } from '../types.ts';
 import { formatServerDateTime } from '../utils/officeLogic.ts';
+import { resolveApiUrl } from '../utils/serverConfig.ts';
 import { FieldFeedback, InlineAlert, Tooltip } from './UiPrimitives.tsx';
 
 const DEFAULT_MOBILE_APP_ICON = '/assets/aistudio/images_310155cb.png';
@@ -95,7 +96,7 @@ export function AndroidAppModule({
     }
     setUploading(true);
     try {
-      const response = await fetch('/api/android-app/upload', {
+      const response = await fetch(resolveApiUrl('/api/android-app/upload'), {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -194,7 +195,7 @@ export function AndroidAppModule({
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
             <a
-              href={latest.downloadUrl}
+              href={resolveApiUrl(latest.downloadUrl)}
               download={latest.originalName}
               className="min-h-[46px] px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
             >
@@ -390,7 +391,7 @@ export function AndroidAppModule({
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
                       <a
-                        href={rel.downloadUrl}
+                        href={resolveApiUrl(rel.downloadUrl)}
                         download={rel.originalName}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md"
                       >

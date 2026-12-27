@@ -1,3 +1,5 @@
+import { normalizeServerUrl, resolveApiUrl, resolveWsUrl } from './utils/serverConfig.ts';
+
 let activeBearerToken: string | null = null;
 let onLockedHandler: ((message: string, driftSeconds?: number) => void) | null = null;
 let onUnauthorizedHandler: (() => void) | null = null;
@@ -48,7 +50,8 @@ export async function apiRequest<T>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(path, { ...options, headers });
+  const targetUrl = resolveApiUrl(path);
+  const response = await fetch(targetUrl, { ...options, headers });
   const contentType = response.headers.get('content-type') || '';
   const data = contentType.includes('application/json') ? await response.json() : null;
 
@@ -65,6 +68,71 @@ export async function apiRequest<T>(
   return data as T;
 }
 
+export async function testServerConnection(rawUrl: string): Promise<{
+  ok: boolean;
+  resolvedUrl: string;
+  latencyMs?: number;
+  serverTime?: string;
+  databaseEngine?: string;
+  error?: string;
+}> {
+  const check = normalizeServerUrl(rawUrl);
+  if (!check.ok) {
+    return { ok: false, resolvedUrl: '', error: check.error };
+  }
+  const targetUrl = check.url ? `${check.url}/api/time` : '/api/time';
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 6000);
+  const startedAt = performance.now();
+  try {
+    const response = await fetch(targetUrl, {
+      method: 'GET',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    const latencyMs = Math.round(performance.now() - startedAt);
+    if (!response.ok) {
+      return {
+        ok: false,
+        resolvedUrl: check.url || window.location.origin,
+        latencyMs,
+        error: `Server responded with HTTP ${response.status}.`,
+      };
+    }
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {
+        ok: false,
+        resolvedUrl: check.url || window.location.origin,
+        latencyMs,
+        error: 'The address responded, but did not return CivicDesk server data.',
+      };
+    }
+    const data = (await response.json()) as {
+      serverTime?: string;
+      databaseEngine?: string;
+    };
+    return {
+      ok: true,
+      resolvedUrl: check.url || window.location.origin,
+      latencyMs,
+      serverTime: data.serverTime,
+      databaseEngine: data.databaseEngine,
+    };
+  } catch (err) {
+    const isAbort = (err as Error)?.name === 'AbortError';
+    return {
+      ok: false,
+      resolvedUrl: check.url || window.location.origin,
+      error: isAbort
+        ? 'Connection timed out after 6 seconds. Check that the server is running and reachable on this network.'
+        : 'Could not reach the server. Verify the IP/hostname, port, firewall rules, and Wi-Fi network.',
+    };
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 export function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -78,9 +146,7 @@ export function createOfficeWebSocket(
   token: string | null,
   onEvent: (event: string, payload: unknown, serverTime?: string) => void,
 ): WebSocket {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const query = token ? `?token=${encodeURIComponent(token)}` : '';
-  const ws = new WebSocket(`${protocol}//${window.location.host}/ws${query}`);
+  const ws = new WebSocket(resolveWsUrl(token));
   ws.onmessage = (msg) => {
     try {
       const parsed = JSON.parse(String(msg.data));

@@ -395,6 +395,36 @@ async function startServer(): Promise<void> {
   app.set('trust proxy', true);
   app.use(express.json({ limit: '18mb' }));
 
+  // Allow mobile WebView origins (Capacitor Android/iOS) and explicit configured origins
+  const configuredOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const allowedMobileOrigins = new Set([
+    'http://localhost',
+    'https://localhost',
+    'capacitor://localhost',
+    'ionic://localhost',
+    ...configuredOrigins,
+  ]);
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedMobileOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Authorization,Content-Type,X-Client-Time,X-File-Name,X-App-Version,X-Release-Notes',
+      );
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    }
+    next();
+  });
+
   // Serve uploaded files safely with path traversal prevention
   app.get('/api/uploads/:filename', (req, res) => {
     const rawName = asSafeString(req.params.filename, 140);

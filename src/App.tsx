@@ -13,13 +13,8 @@ import { LockedAccountScreen } from './components/LockedAccountScreen.tsx';
 import { LoginView } from './components/LoginView.tsx';
 import { NewsPortalAdminModule, NewsPortalDisplay } from './components/NewsPortalModule.tsx';
 import { QueueDisplayBoard, QueueTicketView, QueuingModule } from './components/QueuingModule.tsx';
-import {
-  SafeImage,
-  speakVoicePhrase,
-  ToastBanner,
-  Tooltip,
-  UserAvatar,
-} from './components/UiPrimitives.tsx';
+import { SafeImage, speakVoicePhrase, ToastBanner, Tooltip, UserAvatar } from './components/UiPrimitives.tsx';
+import { SettingsConfigModule } from './components/SettingsConfigModule.tsx';
 import { VisitorKiosk } from './components/VisitorKiosk.tsx';
 import { WalkInModule } from './components/WalkInModule.tsx';
 import type {
@@ -32,6 +27,12 @@ import type {
   NavigationFocus,
   UserPublic,
 } from './types.ts';
+import {
+  initializeMobileNotifications,
+  setNotificationTapHandler,
+  showSystemNotification,
+  syncPushTokenWithServer,
+} from './utils/mobileNotifications.ts';
 import { formatServerDateTime } from './utils/officeLogic.ts';
 
 type PublicMode = 'none' | 'kiosk' | 'queue-display' | 'queue-ticket' | 'portal' | 'it-unlock';
@@ -45,6 +46,7 @@ type NavTab =
   | 'chat'
   | 'androidApp'
   | 'account'
+  | 'settings'
   | 'admin';
 
 function detectInitialMode(): { mode: PublicMode; stationId: string } {
@@ -94,6 +96,7 @@ export default function App() {
     totalUnread: 0,
   });
   const [refreshSignal, setRefreshSignal] = useState(0);
+  const [serverConfigNonce, setServerConfigNonce] = useState(0);
   const [navFocus, setNavFocus] = useState<NavigationFocus | null>(null);
   const notifContainerRef = useRef<HTMLDivElement>(null);
   const permissionsRef = useRef<EffectivePermissions | null>(null);
@@ -187,12 +190,33 @@ export default function App() {
     };
   }, []);
 
-  // Load public branding for login header
+  // Initialize native Android / push notification listeners & tap routing
+  useEffect(() => {
+    setNotificationTapHandler((payload) => {
+      if (payload.channelId) {
+        navigateToTarget('chat', { id: payload.channelId });
+      } else if (payload.targetModule) {
+        navigateToTarget(payload.targetModule as NavTab, {
+          id: payload.relatedId ?? null,
+          subTab:
+            payload.targetModule === 'inventory'
+              ? 'stock'
+              : payload.targetModule === 'walkIn'
+                ? 'desk'
+                : null,
+        });
+      }
+    });
+    void initializeMobileNotifications();
+    return () => setNotificationTapHandler(null);
+  }, [navigateToTarget]);
+
+  // Load public branding for login header (refetches when server config changes)
   useEffect(() => {
     void apiRequest<{ companySettings: CompanySettings }>('/api/public/overview', {}, null)
       .then((res) => setCompanySettings(res.companySettings))
       .catch(() => {});
-  }, []);
+  }, [serverConfigNonce]);
 
   // Wire global lockout & unauthorized handlers
   useEffect(() => {
@@ -262,6 +286,7 @@ export default function App() {
   useEffect(() => {
     if (!token || !user) return;
     void loadDirectoryAndNotifications();
+    void syncPushTokenWithServer();
 
     const ws = createOfficeWebSocket(token, (event, payload) => {
       if (event === 'notification:new') {
@@ -270,6 +295,14 @@ export default function App() {
         if (note.voicePhrase && voiceEnabled) {
           speakVoicePhrase(note.voicePhrase);
         }
+        void showSystemNotification({
+          title: note.title,
+          body: note.body,
+          extra: {
+            targetModule: note.targetModule,
+            relatedId: note.relatedId,
+          },
+        });
         notifyToast('info', note.title, () => {
           if (note.targetModule) {
             navigateToTarget(note.targetModule as NavTab, {
@@ -286,6 +319,16 @@ export default function App() {
       } else if (event === 'chat:message') {
         const msg = payload as ChatMessage;
         setIncomingChat(msg);
+        if (msg.senderId !== user.id) {
+          void showSystemNotification({
+            title: `Message from ${msg.senderName}`,
+            body: msg.content || 'Sent an attachment',
+            extra: {
+              targetModule: 'chat',
+              channelId: msg.channelId,
+            },
+          });
+        }
         setChatUnread((prev) => {
           const isIncoming = msg.senderId !== user.id;
           const nextByChannel = { ...prev.unreadByChannel };
@@ -354,7 +397,7 @@ export default function App() {
       ws.close();
       clearInterval(heartbeat);
     };
-  }, [token, user, voiceEnabled, loadDirectoryAndNotifications, notifyToast, navigateToTarget]);
+  }, [token, user, voiceEnabled, serverConfigNonce, loadDirectoryAndNotifications, notifyToast, navigateToTarget]);
 
   async function handleLogout() {
     try {
@@ -440,6 +483,7 @@ export default function App() {
       <LoginView
         companySettings={companySettings}
         onOpenPublicMode={(m) => setPublicMode(m)}
+        onServerConfigChanged={() => setServerConfigNonce((n) => n + 1)}
         onLoginSuccess={(data) => {
           setAuthToken(data.token);
           setToken(data.token);
@@ -514,6 +558,13 @@ export default function App() {
       id: 'account',
       label: 'My Account',
       icon: 'fa-circle-user',
+      visible: true,
+      group: 'Account Management',
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      icon: 'fa-gear',
       visible: true,
       group: 'Account Management',
     },
@@ -850,6 +901,22 @@ export default function App() {
               onUserUpdated={(next) => {
                 setUser(next);
                 setAllUsers((prev) => prev.map((u) => (u.id === next.id ? next : u)));
+              }}
+              onNotifyToast={notifyToast}
+            />
+          )}
+          {activeTab === 'settings' && (
+            <SettingsConfigModule
+              voiceEnabled={voiceEnabled}
+              onToggleVoice={(next) => setVoiceEnabled(next)}
+              onServerUrlChanged={(_nextUrl, changed) => {
+                setServerConfigNonce((n) => n + 1);
+                if (changed) {
+                  notifyToast(
+                    'info',
+                    'Server address updated. Reconnecting live workspace; sign in again if switching to a different server.',
+                  );
+                }
               }}
               onNotifyToast={notifyToast}
             />

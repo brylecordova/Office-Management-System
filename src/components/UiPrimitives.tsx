@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TaggedRequestRef } from '../types.ts';
 import { getRequestCategoryLabel } from '../utils/officeLogic.ts';
+import { resolveApiUrl } from '../utils/serverConfig.ts';
 
 export function Modal({
   open,
@@ -133,9 +134,10 @@ export function SafeImage({
       </div>
     );
   }
+  const resolvedSrc = src.startsWith('/api/') ? resolveApiUrl(src) : src;
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

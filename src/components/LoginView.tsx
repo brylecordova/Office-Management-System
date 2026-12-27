@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { apiRequest } from '../api.ts';
 import type { AccountType, CompanySettings, EffectivePermissions, UserPublic } from '../types.ts';
+import { getServerUrl } from '../utils/serverConfig.ts';
+import { ServerConfigModal } from './SettingsConfigModule.tsx';
 import { FieldFeedback, InlineAlert, SafeImage } from './UiPrimitives.tsx';
 
 interface LoginResponse {
@@ -16,15 +18,19 @@ export function LoginView({
   companySettings,
   onLoginSuccess,
   onOpenPublicMode,
+  onServerConfigChanged,
 }: {
   companySettings: CompanySettings | null;
   onLoginSuccess: (data: LoginResponse) => void;
   onOpenPublicMode: (mode: 'kiosk' | 'queue-display' | 'portal') => void;
+  onServerConfigChanged?: (nextUrl: string) => void;
 }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [configOpen, setConfigOpen] = useState(false);
+  const [serverUrl, setLocalServerUrl] = useState(() => getServerUrl());
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -85,6 +91,14 @@ export function LoginView({
             className="hover:text-blue-700 whitespace-nowrap"
           >
             News Portal
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfigOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-blue-700 whitespace-nowrap"
+          >
+            <i className="fa-solid fa-gear text-[11px]" aria-hidden="true" />
+            <span className="hidden sm:inline">Config</span>
           </button>
         </div>
       </header>
@@ -210,10 +224,33 @@ export function LoginView({
                   News Portal
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setConfigOpen(true)}
+                className="w-full pt-2 mt-1 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500 hover:text-blue-700 transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  <i className="fa-solid fa-server text-[10px]" aria-hidden="true" />
+                  <span className="truncate font-mono">
+                    {serverUrl || 'Default (Same Origin)'}
+                  </span>
+                </span>
+                <span className="font-medium text-blue-700 shrink-0">Configure</span>
+              </button>
             </div>
           </div>
         </div>
       </main>
+
+      <ServerConfigModal
+        open={configOpen}
+        onClose={() => setConfigOpen(false)}
+        onSaved={(nextUrl) => {
+          setLocalServerUrl(nextUrl);
+          setError('');
+          onServerConfigChanged?.(nextUrl);
+        }}
+      />
     </div>
   );
 }
