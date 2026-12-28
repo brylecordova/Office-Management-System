@@ -87,6 +87,7 @@ export async function testServerConnection(rawUrl: string): Promise<{
   try {
     const response = await fetch(targetUrl, {
       method: 'GET',
+      cache: 'no-store',
       signal: controller.signal,
       headers: { Accept: 'application/json' },
     });
@@ -126,7 +127,7 @@ export async function testServerConnection(rawUrl: string): Promise<{
       ok: false,
       resolvedUrl: check.url || window.location.origin,
       error: isAbort
-        ? `Connection timed out after 6 seconds trying to reach ${targetUrl}.`
+        ? `Connection timed out after 6 seconds trying to reach ${targetUrl}. Check Windows Firewall (allow TCP port 3000 on Private Wi-Fi), confirm the phone and PC are on the same non-isolated Wi-Fi, and test ${targetUrl} in your phone browser.`
         : `Could not reach ${targetUrl}${detail ? ` (${detail})` : ''}. Make sure the host server is updated, running, and allows mobile connections.`,
     };
   } finally {

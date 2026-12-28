@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import http from 'node:http';
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -444,6 +445,7 @@ async function startServer(): Promise<void> {
 
   // Authoritative server time endpoint
   app.get('/api/time', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       serverTime: new Date().toISOString(),
       serverEpochMs: Date.now(),
@@ -2822,6 +2824,14 @@ async function startServer(): Promise<void> {
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`CivicDesk server listening on http://localhost:${PORT} (DB: ${dbInfo.engine})`);
+    const nets = os.networkInterfaces();
+    for (const [name, addrs] of Object.entries(nets)) {
+      for (const addr of addrs || []) {
+        if (addr.family === 'IPv4' && !addr.internal) {
+          console.log(`  LAN (${name}): http://${addr.address}:${PORT}`);
+        }
+      }
+    }
   });
 }
 
