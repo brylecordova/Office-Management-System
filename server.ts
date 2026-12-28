@@ -473,6 +473,17 @@ async function startServer(): Promise<void> {
     });
   });
 
+  // Lightweight health check endpoint for mobile connection tests
+  app.get('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      serverTime: new Date().toISOString(),
+      databaseEngine: dbInfo.engine,
+      mongoConnected: isMongoActive(),
+    });
+  });
+
   // Public bootstrap data (company branding, kiosk target list, portal slides, queue board)
   app.get('/api/public/overview', (_req, res) => {
     const db = getDb();

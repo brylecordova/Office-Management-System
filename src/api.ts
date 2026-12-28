@@ -1,4 +1,5 @@
-import { normalizeServerUrl, resolveApiUrl, resolveWsUrl } from './utils/serverConfig.ts';
+import { CapacitorHttp } from '@capacitor/core';
+import { isNativeApp, normalizeServerUrl, resolveApiUrl, resolveWsUrl } from './utils/serverConfig.ts';
 
 let activeBearerToken: string | null = null;
 let onLockedHandler: ((message: string, driftSeconds?: number) => void) | null = null;
@@ -33,6 +34,70 @@ export class ApiError extends Error {
   }
 }
 
+function getHeaderInsensitive(headers: Record<string, string>, name: string): string {
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === lower) return String(v ?? '');
+  }
+  return '';
+}
+
+function parseJsonBodyForNative(body: BodyInit | null | undefined, contentType: string): unknown {
+  if (body === undefined || body === null) return undefined;
+  if (typeof body === 'string') {
+    if (contentType.toLowerCase().includes('application/json')) {
+      try {
+        return JSON.parse(body);
+      } catch {
+        return body;
+      }
+    }
+    return body;
+  }
+  return undefined;
+}
+
+async function nativeHttpRequest(params: {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  data?: unknown;
+  connectTimeout?: number;
+  readTimeout?: number;
+}): Promise<{ ok: boolean; status: number; contentType: string; data: unknown }> {
+  const res = await CapacitorHttp.request({
+    url: params.url,
+    method: params.method.toUpperCase(),
+    headers: params.headers,
+    data: params.data,
+    connectTimeout: params.connectTimeout ?? 5000,
+    readTimeout: params.readTimeout ?? 15000,
+    responseType: 'text',
+  });
+  const responseHeaders = (res.headers || {}) as Record<string, string>;
+  const contentType = getHeaderInsensitive(responseHeaders, 'content-type');
+  let parsedData: unknown = res.data;
+  if (typeof res.data === 'string' && contentType.toLowerCase().includes('application/json')) {
+    try {
+      parsedData = JSON.parse(res.data);
+    } catch {
+      parsedData = null;
+    }
+  } else if (typeof res.data === 'string' && res.data.trim().startsWith('{')) {
+    try {
+      parsedData = JSON.parse(res.data);
+    } catch {
+      // Keep original string if not JSON
+    }
+  }
+  return {
+    ok: res.status >= 200 && res.status < 300,
+    status: res.status,
+    contentType,
+    data: parsedData,
+  };
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -51,18 +116,53 @@ export async function apiRequest<T>(
   }
 
   const targetUrl = resolveApiUrl(path);
-  const response = await fetch(targetUrl, { ...options, headers });
-  const contentType = response.headers.get('content-type') || '';
-  const data = contentType.includes('application/json') ? await response.json() : null;
+  const method = (options.method || 'GET').toUpperCase();
+  const canUseNative =
+    isNativeApp() &&
+    /^https?:\/\//i.test(targetUrl) &&
+    (options.body === undefined || options.body === null || typeof options.body === 'string');
 
-  if (!response.ok) {
-    const message = data?.error || `Request failed (${response.status})`;
-    if (response.status === 423 && overrideToken === undefined) {
-      onLockedHandler?.(message, data?.driftSeconds);
-    } else if (response.status === 401 && overrideToken === undefined && !path.startsWith('/api/auth/login')) {
+  let ok: boolean;
+  let status: number;
+  let data: Record<string, unknown> | null;
+
+  if (canUseNative) {
+    const contentType = getHeaderInsensitive(headers, 'content-type');
+    const nativeRes = await nativeHttpRequest({
+      url: targetUrl,
+      method,
+      headers,
+      data: parseJsonBodyForNative(options.body, contentType),
+      connectTimeout: 5000,
+      readTimeout: 15000,
+    });
+    ok = nativeRes.ok;
+    status = nativeRes.status;
+    data =
+      nativeRes.data && typeof nativeRes.data === 'object'
+        ? (nativeRes.data as Record<string, unknown>)
+        : null;
+  } else {
+    const response = await fetch(targetUrl, { ...options, headers });
+    const contentType = response.headers.get('content-type') || '';
+    ok = response.ok;
+    status = response.status;
+    data = contentType.includes('application/json') ? await response.json() : null;
+  }
+
+  if (!ok) {
+    const message = (typeof data?.error === 'string' && data.error) || `Request failed (${status})`;
+    if (status === 423 && overrideToken === undefined) {
+      onLockedHandler?.(message, typeof data?.driftSeconds === 'number' ? data.driftSeconds : undefined);
+    } else if (status === 401 && overrideToken === undefined && !path.startsWith('/api/auth/login')) {
       onUnauthorizedHandler?.();
     }
-    throw new ApiError(message, response.status, Boolean(data?.locked), data?.driftSeconds);
+    throw new ApiError(
+      message,
+      status,
+      Boolean(data?.locked),
+      typeof data?.driftSeconds === 'number' ? data.driftSeconds : undefined,
+    );
   }
 
   return data as T;
@@ -82,9 +182,57 @@ export async function testServerConnection(rawUrl: string): Promise<{
   }
   const baseTargetUrl = check.url ? `${check.url}/api/time` : '/api/time';
   const targetUrl = `${baseTargetUrl}?_=${Date.now()}`;
+  const startedAt = performance.now();
+
+  if (isNativeApp() && check.url) {
+    try {
+      const nativeRes = await nativeHttpRequest({
+        url: targetUrl,
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        connectTimeout: 5000,
+        readTimeout: 10000,
+      });
+      const latencyMs = Math.round(performance.now() - startedAt);
+      if (!nativeRes.ok) {
+        return {
+          ok: false,
+          resolvedUrl: check.url,
+          latencyMs,
+          error: `Server responded with HTTP ${nativeRes.status}.`,
+        };
+      }
+      const data =
+        nativeRes.data && typeof nativeRes.data === 'object'
+          ? (nativeRes.data as { serverTime?: string; databaseEngine?: string })
+          : null;
+      if (!data?.serverTime && !nativeRes.contentType.toLowerCase().includes('application/json')) {
+        return {
+          ok: false,
+          resolvedUrl: check.url,
+          latencyMs,
+          error: 'The address responded, but did not return CivicDesk server data.',
+        };
+      }
+      return {
+        ok: true,
+        resolvedUrl: check.url,
+        latencyMs,
+        serverTime: data?.serverTime,
+        databaseEngine: data?.databaseEngine,
+      };
+    } catch (err) {
+      const detail = (err as Error)?.message?.trim() || String(err);
+      return {
+        ok: false,
+        resolvedUrl: check.url,
+        error: `Could not reach ${baseTargetUrl} (${detail}). Confirm the host server is running on port 3000 and allows LAN connections.`,
+      };
+    }
+  }
+
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 8000);
-  const startedAt = performance.now();
   try {
     const response = await fetch(targetUrl, {
       method: 'GET',
