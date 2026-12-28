@@ -157,7 +157,7 @@ Never commit `.env` or secrets to GitHub.
 
 ## Android APK Guide
 
-The Android app wraps the full CivicDesk web interface with **Capacitor** (`capacitor.config.ts`) and adds:
+The Android app wraps the full CivicDesk web interface with **Capacitor** (`capacitor.config.json`) and adds:
 - Native Android notification permissions & high-importance alert channel (`civicdesk-alerts`)
 - Live WebSocket alerts delivered as real Android notifications with **tap-to-open** deep linking
 - Optional background Firebase Cloud Messaging (FCM) support
@@ -259,7 +259,7 @@ To also receive push notifications when the app is completely closed:
 │   ├── utils/              # Shared logic, unit tests, server URL config, and mobile notifications bridge
 │   ├── api.ts              # Fetch/WebSocket client using configured server address
 │   └── App.tsx             # App shell, navigation, WebSocket listener & deep-link routing
-├── capacitor.config.ts     # Capacitor mobile app config (gov.csc.civicdesk)
+├── capacitor.config.json   # Capacitor mobile app config (gov.csc.civicdesk)
 ├── server.ts               # Express REST API, WebSocket server, CORS & static SPA hosting
 ├── .env.example            # Example environment variables (no secrets)
 └── package.json            # Dependencies and npm scripts

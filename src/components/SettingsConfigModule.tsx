@@ -362,6 +362,8 @@ export function SettingsConfigModule({
     }
   }
 
+  if (!native) return null;
+
   return (
     <div className="space-y-6">
       <div>

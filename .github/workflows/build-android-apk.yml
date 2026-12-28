@@ -21,7 +21,7 @@ jobs:
           node-version: "24"
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -29,13 +29,16 @@ jobs:
       - name: Ensure Android SDK platform and build-tools
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           if [ -x "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --licenses > /dev/null || true
-            "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools" || true
+            "$SDKMANAGER" --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
           else
-            echo "sdkmanager not found at $SDKMANAGER; relying on preinstalled Android SDK."
+            echo "::warning::sdkmanager not found at $SDKMANAGER; relying on preinstalled Android SDK."
           fi
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" || true
 
       - name: Install dependencies
         run: |
@@ -61,13 +64,15 @@ jobs:
       - name: Configure Android manifest, LAN access, and notifications
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: node scripts/prepare-android.mjs
+        run: |
+          node scripts/prepare-android.mjs
+          echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
 
       - name: Build Debug APK with Gradle
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Stage APK artifact
         run: |

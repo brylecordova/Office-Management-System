@@ -34,6 +34,7 @@ import {
   syncPushTokenWithServer,
 } from './utils/mobileNotifications.ts';
 import { formatServerDateTime } from './utils/officeLogic.ts';
+import { isNativeApp } from './utils/serverConfig.ts';
 
 type PublicMode = 'none' | 'kiosk' | 'queue-display' | 'queue-ticket' | 'portal' | 'it-unlock';
 type NavTab =
@@ -117,6 +118,7 @@ export default function App() {
 
   const canAccessTab = useCallback((tab: NavTab, perms: EffectivePermissions | null): boolean => {
     if (!perms) return false;
+    if (tab === 'settings') return isNativeApp();
     if (perms.isSuperAdmin) return true;
     if (tab === 'walkIn') return perms.modules.walkIn.access;
     if (tab === 'queuing') return perms.modules.queuing.access;
@@ -565,7 +567,7 @@ export default function App() {
       id: 'settings',
       label: 'Settings',
       icon: 'fa-gear',
-      visible: true,
+      visible: isNativeApp(),
       group: 'Account Management',
     },
     {
@@ -905,7 +907,7 @@ export default function App() {
               onNotifyToast={notifyToast}
             />
           )}
-          {activeTab === 'settings' && (
+          {activeTab === 'settings' && isNativeApp() && (
             <SettingsConfigModule
               voiceEnabled={voiceEnabled}
               onToggleVoice={(next) => setVoiceEnabled(next)}
