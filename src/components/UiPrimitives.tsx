@@ -271,32 +271,48 @@ export function ToastBanner({
 export function Tooltip({
   content,
   position = 'top',
+  align = 'center',
   children,
 }: {
   content: string;
   position?: 'top' | 'bottom' | 'left' | 'right';
+  align?: 'center' | 'start' | 'end';
   children: React.ReactNode;
 }) {
   const [visible, setVisible] = useState(false);
   if (!content) return <>{children}</>;
 
+  const horizontalClass =
+    align === 'start'
+      ? 'left-0'
+      : align === 'end'
+        ? 'right-0'
+        : 'left-1/2 -translate-x-1/2';
+
+  const horizontalCaretClass =
+    align === 'start'
+      ? 'left-2.5'
+      : align === 'end'
+        ? 'right-2.5'
+        : 'left-1/2 -translate-x-1/2';
+
   const posClass =
     position === 'bottom'
-      ? 'top-full left-1/2 -translate-x-1/2 mt-2'
+      ? `top-full ${horizontalClass} mt-2`
       : position === 'left'
         ? 'right-full top-1/2 -translate-y-1/2 mr-2'
         : position === 'right'
           ? 'left-full top-1/2 -translate-y-1/2 ml-2'
-          : 'bottom-full left-1/2 -translate-x-1/2 mb-2';
+          : `bottom-full ${horizontalClass} mb-2`;
 
   const caretClass =
     position === 'bottom'
-      ? '-top-1 left-1/2 -translate-x-1/2 border-t border-l'
+      ? `-top-1 ${horizontalCaretClass} border-t border-l`
       : position === 'left'
         ? '-right-1 top-1/2 -translate-y-1/2 border-t border-r'
         : position === 'right'
           ? '-left-1 top-1/2 -translate-y-1/2 border-b border-l'
-          : '-bottom-1 left-1/2 -translate-x-1/2 border-b border-r';
+          : `-bottom-1 ${horizontalCaretClass} border-b border-r`;
 
   return (
     <span

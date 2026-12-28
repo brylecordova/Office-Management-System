@@ -662,7 +662,7 @@ export function ChatModule({
             )}
 
             <form noValidate onSubmit={handleSend} className="p-4 flex gap-2">
-              <Tooltip content="Tag an internal office request">
+              <Tooltip content="Tag an internal office request" align="start">
                 <button
                   type="button"
                   onClick={() => setTagPickerOpen((v) => !v)}

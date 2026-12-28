@@ -438,7 +438,7 @@ function ChatWindowBox({
             )}
 
             <form noValidate onSubmit={handleSend} className="p-2 flex items-center gap-1.5">
-              <Tooltip content="Tag a request">
+              <Tooltip content="Tag a request" align="start">
                 <button
                   type="button"
                   onClick={() => setTagOpen((v) => !v)}
