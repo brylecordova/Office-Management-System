@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../api.ts';
 import type { EffectivePermissions, InventoryItem, WalkInTransaction } from '../types.ts';
 import { classifyStockStatus, formatServerTimeOnly } from '../utils/officeLogic.ts';
+import { isNativeApp } from '../utils/serverConfig.ts';
 import { StatusText } from './UiPrimitives.tsx';
 
 interface SummaryResponse {
@@ -99,15 +100,17 @@ export function DashboardHome({
               Walk-In Desk
             </button>
           )}
-          <a
-            href="/?mode=portal"
-            target="_blank"
-            rel="noreferrer"
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
-          >
-            <i className="fa-solid fa-tv mr-2 text-slate-500" aria-hidden="true" />
-            Open News Portal
-          </a>
+          {!isNativeApp() && (
+            <a
+              href="/?mode=portal"
+              target="_blank"
+              rel="noreferrer"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
+            >
+              <i className="fa-solid fa-tv mr-2 text-slate-500" aria-hidden="true" />
+              Open News Portal
+            </a>
+          )}
         </div>
       </div>
 

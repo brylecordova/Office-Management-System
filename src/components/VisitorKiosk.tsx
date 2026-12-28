@@ -169,9 +169,9 @@ export function VisitorKiosk({
       <header className="relative z-10 px-6 py-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <SafeImage
-            src={companySettings?.companyLogo || '/src/assets/images/office_emblem_logo_1798386252433.jpg'}
+            src={companySettings?.companyLogo || '/assets/aistudio/images_310155cb.png'}
             alt="Company logo"
-            className="w-9 h-9 rounded-lg object-cover bg-white shrink-0 shadow-sm"
+            className="w-9 h-9 rounded-lg object-contain bg-white p-0.5 shrink-0 shadow-sm"
           />
           <div className="min-w-0 text-white">
             <div className="font-semibold text-sm sm:text-base truncate">

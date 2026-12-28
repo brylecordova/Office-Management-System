@@ -7,6 +7,7 @@ import type {
   UserPublic,
 } from '../types.ts';
 import { buildDmChannelId, formatServerTimeOnly } from '../utils/officeLogic.ts';
+import { isNativeApp } from '../utils/serverConfig.ts';
 import { TaggedRequestCard, Tooltip, UserAvatar } from './UiPrimitives.tsx';
 
 interface OpenChatWindow {
@@ -568,7 +569,11 @@ export function FloatingChatWidgets({
   }
 
   return (
-    <div className="fixed bottom-0 right-4 z-40 flex items-end gap-3 pointer-events-none no-print">
+    <div
+      className={`fixed right-4 z-40 flex items-end gap-3 pointer-events-none no-print ${
+        isNativeApp() ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))]' : 'bottom-0'
+      }`}
+    >
       {/* Side-by-side Floating Chat Boxes (max 3 on desktop, last 1 visible on very small phones) */}
       {windows.map((win, idx) => (
         <div

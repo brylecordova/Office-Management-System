@@ -403,6 +403,8 @@ async function startServer(): Promise<void> {
   const allowedMobileOrigins = new Set([
     'http://localhost',
     'https://localhost',
+    'http://127.0.0.1',
+    'https://127.0.0.1',
     'capacitor://localhost',
     'ionic://localhost',
     ...configuredOrigins,
@@ -417,6 +419,9 @@ async function startServer(): Promise<void> {
         'Access-Control-Allow-Headers',
         'Authorization,Content-Type,X-Client-Time,X-File-Name,X-App-Version,X-Release-Notes',
       );
+      if (req.headers['access-control-request-private-network'] === 'true') {
+        res.setHeader('Access-Control-Allow-Private-Network', 'true');
+      }
       if (req.method === 'OPTIONS') {
         res.status(204).end();
         return;

@@ -59,8 +59,10 @@ for (const perm of requiredPermissions) {
 
 fs.writeFileSync(manifestPath, manifest, 'utf8');
 
-// 3. Copy optional custom app icon into drawable/mipmap slots when available
-const mobileIconSrc = path.join(rootDir, 'mobile', 'assets', 'icon.png');
+// 3. Install the CSC app logo across all Android launcher & adaptive icon slots
+const primaryIconSrc = path.join(rootDir, 'public', 'assets', 'aistudio', 'images_310155cb.png');
+const fallbackIconSrc = path.join(rootDir, 'mobile', 'assets', 'icon.png');
+const mobileIconSrc = fs.existsSync(primaryIconSrc) ? primaryIconSrc : fallbackIconSrc;
 if (fs.existsSync(mobileIconSrc)) {
   const mipmapDirs = [
     'mipmap-mdpi',
@@ -74,8 +76,38 @@ if (fs.existsSync(mobileIconSrc)) {
     if (fs.existsSync(targetDir)) {
       fs.copyFileSync(mobileIconSrc, path.join(targetDir, 'ic_launcher.png'));
       fs.copyFileSync(mobileIconSrc, path.join(targetDir, 'ic_launcher_round.png'));
+      fs.copyFileSync(mobileIconSrc, path.join(targetDir, 'ic_launcher_foreground.png'));
     }
   }
+
+  // Ensure Android 8+ adaptive icons render the CSC logo centered on a clean white background
+  const valuesDir = path.join(mainDir, 'res', 'values');
+  fs.mkdirSync(valuesDir, { recursive: true });
+  const bgXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>
+`;
+  fs.writeFileSync(path.join(valuesDir, 'ic_launcher_background.xml'), bgXml, 'utf8');
+
+  const anydpiDir = path.join(mainDir, 'res', 'mipmap-anydpi-v26');
+  fs.mkdirSync(anydpiDir, { recursive: true });
+  const adaptiveIconXml = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground>
+        <inset
+            android:drawable="@mipmap/ic_launcher_foreground"
+            android:insetLeft="16%"
+            android:insetRight="16%"
+            android:insetTop="16%"
+            android:insetBottom="16%" />
+    </foreground>
+</adaptive-icon>
+`;
+  fs.writeFileSync(path.join(anydpiDir, 'ic_launcher.xml'), adaptiveIconXml, 'utf8');
+  fs.writeFileSync(path.join(anydpiDir, 'ic_launcher_round.xml'), adaptiveIconXml, 'utf8');
+  console.log(`Installed CSC app icon from ${path.relative(rootDir, mobileIconSrc)}.`);
 }
 
 // 4. Write google-services.json if provided via GOOGLE_SERVICES_JSON secret (optional FCM push)

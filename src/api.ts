@@ -121,12 +121,13 @@ export async function testServerConnection(rawUrl: string): Promise<{
     };
   } catch (err) {
     const isAbort = (err as Error)?.name === 'AbortError';
+    const detail = (err as Error)?.message?.trim();
     return {
       ok: false,
       resolvedUrl: check.url || window.location.origin,
       error: isAbort
-        ? 'Connection timed out after 6 seconds. Check that the server is running and reachable on this network.'
-        : 'Could not reach the server. Verify the IP/hostname, port, firewall rules, and Wi-Fi network.',
+        ? `Connection timed out after 6 seconds trying to reach ${targetUrl}.`
+        : `Could not reach ${targetUrl}${detail ? ` (${detail})` : ''}. Make sure the host server is updated, running, and allows mobile connections.`,
     };
   } finally {
     window.clearTimeout(timeout);

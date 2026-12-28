@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, createOfficeWebSocket, readFileAsDataUrl } from '../api.ts';
 import type { CompanySettings, PortalMedia, PortalMediaType } from '../types.ts';
+import { isNativeApp } from '../utils/serverConfig.ts';
 import { SearchableSelect } from './SearchableSelect.tsx';
 import { Modal, SafeImage } from './UiPrimitives.tsx';
 
@@ -69,10 +70,10 @@ export function NewsPortalDisplay() {
             src={
               companySettings?.portalLogoUrl ||
               companySettings?.companyLogo ||
-              '/src/assets/images/office_emblem_logo_1798386252433.jpg'
+              '/assets/aistudio/images_310155cb.png'
             }
             alt="Company logo"
-            className="w-11 h-11 sm:w-12 sm:h-12 rounded-lg object-cover bg-white shrink-0"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-lg object-contain bg-white p-0.5 shrink-0"
           />
           <h1 className="text-lg sm:text-2xl font-semibold text-white tracking-tight truncate">
             {companySettings?.companyName || 'CivicDesk Operations Office'}
@@ -364,15 +365,17 @@ export function NewsPortalAdminModule({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href="/?mode=portal"
-            target="_blank"
-            rel="noreferrer"
-            className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
-          >
-            <i className="fa-solid fa-up-right-from-square mr-1.5" aria-hidden="true" />
-            Launch Fullscreen Display
-          </a>
+          {!isNativeApp() && (
+            <a
+              href="/?mode=portal"
+              target="_blank"
+              rel="noreferrer"
+              className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
+            >
+              <i className="fa-solid fa-up-right-from-square mr-1.5" aria-hidden="true" />
+              Launch Fullscreen Display
+            </a>
+          )}
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
@@ -476,10 +479,10 @@ export function NewsPortalAdminModule({
                   src={
                     settings.portalLogoUrl ||
                     settings.companyLogo ||
-                    '/src/assets/images/office_emblem_logo_1798386252433.jpg'
+                    '/assets/aistudio/images_310155cb.png'
                   }
                   alt="Active News Portal Logo"
-                  className="w-11 h-11 rounded object-cover bg-white border border-slate-200 shrink-0"
+                  className="w-11 h-11 rounded object-contain bg-white p-0.5 border border-slate-200 shrink-0"
                 />
                 <div className="min-w-0 flex-1 space-y-1">
                   <input

@@ -460,13 +460,13 @@ export default function App() {
   if (publicMode === 'kiosk') {
     return <VisitorKiosk onBack={exitPublicMode} />;
   }
-  if (publicMode === 'queue-display') {
+  if (publicMode === 'queue-display' && !isNativeApp()) {
     return <QueueDisplayBoard onBack={exitPublicMode} />;
   }
   if (publicMode === 'queue-ticket' && ticketStationId) {
     return <QueueTicketView stationId={ticketStationId} onBack={exitPublicMode} />;
   }
-  if (publicMode === 'portal') {
+  if (publicMode === 'portal' && !isNativeApp()) {
     return <NewsPortalDisplay />;
   }
 
@@ -579,9 +579,26 @@ export default function App() {
     },
   ];
 
+  const nativeApp = isNativeApp();
   const navGroups = ['Client Management', 'Internal Management', 'Account Management'];
   const overviewItem = navItems.find((i) => i.id === 'dashboard');
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const bottomNavItems: Array<{
+    id: NavTab | 'more';
+    label: string;
+    icon: string;
+    badge?: number;
+  }> = [
+    { id: 'dashboard', label: 'Home', icon: 'fa-house' },
+    permissions.isSuperAdmin || permissions.modules.walkIn.access
+      ? { id: 'walkIn', label: 'Walk-Ins', icon: 'fa-person-walking-arrow-right' }
+      : permissions.modules.queuing.access
+        ? { id: 'queuing', label: 'Queue', icon: 'fa-ticket' }
+        : { id: 'inventory', label: 'Stock', icon: 'fa-boxes-stacked' },
+    { id: 'chat', label: 'Chat', icon: 'fa-comments', badge: chatUnread.totalUnread },
+    { id: 'requests', label: 'Requests', icon: 'fa-paper-plane' },
+    { id: 'more', label: 'Menu', icon: 'fa-bars' },
+  ];
 
   return (
     <div className="min-h-screen bg-[#F4F6F9] flex">
@@ -602,9 +619,9 @@ export default function App() {
         <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <SafeImage
-              src={companySettings?.companyLogo || '/src/assets/images/office_emblem_logo_1798386252433.jpg'}
-              alt="Office logo"
-              className="w-8 h-8 rounded bg-white object-cover shrink-0"
+              src="/assets/aistudio/images_310155cb.png"
+              alt="Civil Service Commission logo"
+              className="w-9 h-9 rounded-md bg-white p-0.5 object-contain shrink-0"
             />
             <span className="font-semibold text-white text-[13px] leading-tight truncate">
               {companySettings?.companyName || 'CivicDesk'}
@@ -719,14 +736,22 @@ export default function App() {
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-4 no-print">
           <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation menu"
-              className="lg:hidden w-9 h-9 rounded-lg border border-slate-200 text-slate-700 flex items-center justify-center"
-            >
-              <i className="fa-solid fa-bars" aria-hidden="true" />
-            </button>
+            {nativeApp ? (
+              <SafeImage
+                src="/assets/aistudio/images_310155cb.png"
+                alt="CSC Logo"
+                className="w-8 h-8 rounded-md bg-white p-0.5 object-contain border border-slate-100 shrink-0"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+                className="lg:hidden w-9 h-9 rounded-lg border border-slate-200 text-slate-700 flex items-center justify-center"
+              >
+                <i className="fa-solid fa-bars" aria-hidden="true" />
+              </button>
+            )}
             <div className="text-sm font-medium text-slate-800 truncate">
               {navItems.find((n) => n.id === activeTab)?.label || 'Workspace'}
             </div>
@@ -814,7 +839,11 @@ export default function App() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-20 max-w-[1440px] w-full mx-auto">
+        <main
+          className={`flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto ${
+            nativeApp ? 'pb-24' : 'pb-20'
+          }`}
+        >
           <div key={activeTab} className="anim-view-enter">
           {activeTab === 'dashboard' && (
             <DashboardHome
@@ -947,6 +976,55 @@ export default function App() {
           onOpenRequest={(reqId) => navigateToTarget('requests', { id: reqId })}
           onNotifyToast={notifyToast}
         />
+      )}
+
+      {nativeApp && (
+        <nav
+          aria-label="Mobile bottom navigation"
+          className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] pb-[env(safe-area-inset-bottom)] no-print"
+        >
+          <div className="grid grid-cols-5 h-16">
+            {bottomNavItems.map((item) => {
+              const isMore = item.id === 'more';
+              const isActive = isMore ? mobileMenuOpen : !mobileMenuOpen && activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id === 'more') {
+                      setMobileMenuOpen((v) => !v);
+                    } else {
+                      navigateToTarget(item.id);
+                    }
+                  }}
+                  className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                    isActive ? 'text-blue-700' : 'text-slate-500 active:text-slate-800'
+                  }`}
+                >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 inset-x-4 h-0.5 rounded-b bg-blue-700"
+                    />
+                  )}
+                  <span className="relative inline-flex items-center justify-center">
+                    <i className={`fa-solid ${item.icon} text-base`} aria-hidden="true" />
+                    {item.badge && item.badge > 0 ? (
+                      <span
+                        aria-label={`${item.badge} unread`}
+                        className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-mono font-bold tabular-nums inline-flex items-center justify-center"
+                      >
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="truncate max-w-full px-1">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       )}
 
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />

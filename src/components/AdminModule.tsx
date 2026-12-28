@@ -683,9 +683,9 @@ export function AdminModule({
             <label className="block text-xs font-medium text-slate-700 mb-1.5">Company Logo</label>
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 p-3 rounded-lg bg-slate-50 border border-slate-200">
               <SafeImage
-                src={settings.companyLogo || '/src/assets/images/office_emblem_logo_1798386252433.jpg'}
+                src={settings.companyLogo || '/assets/aistudio/images_310155cb.png'}
                 alt="Company Logo Preview"
-                className="w-14 h-14 rounded-lg object-cover bg-white border border-slate-200 shrink-0"
+                className="w-14 h-14 rounded-lg object-contain bg-white p-0.5 border border-slate-200 shrink-0"
               />
               <div className="flex-1 min-w-[200px] space-y-2">
                 <input

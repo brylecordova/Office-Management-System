@@ -63,9 +63,9 @@ export function LoginView({
       <header className="px-6 py-4 border-b border-slate-200 bg-white flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <SafeImage
-            src={companySettings?.companyLogo || '/src/assets/images/office_emblem_logo_1798386252433.jpg'}
-            alt="Office Logo"
-            className="w-8 h-8 rounded object-cover shrink-0"
+            src="/assets/aistudio/images_310155cb.png"
+            alt="Civil Service Commission Logo"
+            className="w-9 h-9 rounded-md object-contain bg-white p-0.5 border border-slate-100 shrink-0"
           />
           <span className="font-semibold text-slate-900 tracking-tight truncate">
             {companySettings?.companyName || 'CivicDesk Operations Office'}
@@ -79,20 +79,24 @@ export function LoginView({
           >
             Visitor Kiosk
           </button>
-          <button
-            type="button"
-            onClick={() => onOpenPublicMode('queue-display')}
-            className="hover:text-blue-700 whitespace-nowrap"
-          >
-            Queue Display
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenPublicMode('portal')}
-            className="hover:text-blue-700 whitespace-nowrap"
-          >
-            News Portal
-          </button>
+          {!nativeApp && (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenPublicMode('queue-display')}
+                className="hover:text-blue-700 whitespace-nowrap"
+              >
+                Queue Display
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenPublicMode('portal')}
+                className="hover:text-blue-700 whitespace-nowrap"
+              >
+                News Portal
+              </button>
+            </>
+          )}
           {nativeApp && (
             <button
               type="button"
@@ -204,7 +208,7 @@ export function LoginView({
                 <span>Initial admin account</span>
                 <span className="font-mono text-slate-700">admin / admin</span>
               </div>
-              <div className="grid grid-cols-3 gap-2 pt-2 lg:hidden">
+              <div className={`grid gap-2 pt-2 lg:hidden ${nativeApp ? 'grid-cols-1' : 'grid-cols-3'}`}>
                 <button
                   type="button"
                   onClick={() => onOpenPublicMode('kiosk')}
@@ -212,20 +216,24 @@ export function LoginView({
                 >
                   Kiosk
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenPublicMode('queue-display')}
-                  className="px-2 py-2 border border-slate-200 rounded-md text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Queue Board
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenPublicMode('portal')}
-                  className="px-2 py-2 border border-slate-200 rounded-md text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  News Portal
-                </button>
+                {!nativeApp && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onOpenPublicMode('queue-display')}
+                      className="px-2 py-2 border border-slate-200 rounded-md text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Queue Board
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenPublicMode('portal')}
+                      className="px-2 py-2 border border-slate-200 rounded-md text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      News Portal
+                    </button>
+                  </>
+                )}
               </div>
               {nativeApp && (
                 <button

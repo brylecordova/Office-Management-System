@@ -628,7 +628,7 @@ function createSeedState(): DatabaseState {
 
   const companySettings: CompanySettings = {
     companyName: 'CivicDesk Operations Office',
-    companyLogo: '/src/assets/images/office_emblem_logo_1798386252433.jpg',
+    companyLogo: '/assets/aistudio/images_310155cb.png',
     portalLogoUrl: '',
     kioskBackgroundUrl: '/src/assets/images/portal_banner_welcome_1798386244432.jpg',
     marqueeItems: [
@@ -643,7 +643,7 @@ function createSeedState(): DatabaseState {
   };
 
   const certificateTemplate: CertificateTemplate = {
-    logoUrl: '/src/assets/images/office_emblem_logo_1798386252433.jpg',
+    logoUrl: '/assets/aistudio/images_310155cb.png',
     agencyHeaderLine1: 'Republic Civic Services',
     agencyHeaderLine2: 'CivicDesk Operations Office',
     title: 'CERTIFICATE OF APPEARANCE',

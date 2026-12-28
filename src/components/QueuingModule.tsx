@@ -9,6 +9,7 @@ import type {
   UserPublic,
 } from '../types.ts';
 import { formatQueueSpeechPhrase } from '../utils/officeLogic.ts';
+import { isNativeApp } from '../utils/serverConfig.ts';
 import { SearchableSelect } from './SearchableSelect.tsx';
 import {
   FieldFeedback,
@@ -233,15 +234,17 @@ export function QueuingModule({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href="/?mode=queue-display"
-            target="_blank"
-            rel="noreferrer"
-            className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
-          >
-            <i className="fa-solid fa-display mr-1.5" aria-hidden="true" />
-            Open Live Display Board
-          </a>
+          {!isNativeApp() && (
+            <a
+              href="/?mode=queue-display"
+              target="_blank"
+              rel="noreferrer"
+              className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
+            >
+              <i className="fa-solid fa-display mr-1.5" aria-hidden="true" />
+              Open Live Display Board
+            </a>
+          )}
           {isQueueAdmin && (
             <button
               type="button"
@@ -625,9 +628,9 @@ export function QueueDisplayBoard({ onBack }: { onBack?: () => void }) {
       <header className="px-6 lg:px-10 py-4 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
           <SafeImage
-            src={companySettings?.companyLogo || '/src/assets/images/office_emblem_logo_1798386252433.jpg'}
+            src={companySettings?.companyLogo || '/assets/aistudio/images_310155cb.png'}
             alt="Office logo"
-            className="w-11 h-11 rounded-lg bg-white object-cover shrink-0"
+            className="w-11 h-11 rounded-lg bg-white p-0.5 object-contain shrink-0"
           />
           <div className="min-w-0">
             <h1 className="text-lg sm:text-xl font-semibold text-white tracking-tight truncate">
