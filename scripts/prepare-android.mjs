@@ -27,26 +27,17 @@ const networkSecurityXml = `<?xml version="1.0" encoding="utf-8"?>
 `;
 fs.writeFileSync(networkSecurityPath, networkSecurityXml, 'utf8');
 
-// 2. Patch AndroidManifest.xml with cleartext traffic, network security config, and notification permissions
+// 2. Patch AndroidManifest.xml idempotently with cleartext traffic, network security config, and notification permissions
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 
-if (!manifest.includes('android:usesCleartextTraffic=')) {
-  manifest = manifest.replace(
-    '<application',
-    '<application\n        android:usesCleartextTraffic="true"\n        android:networkSecurityConfig="@xml/network_security_config"',
-  );
-} else {
-  manifest = manifest.replace(
-    /android:usesCleartextTraffic="[^"]*"/,
-    'android:usesCleartextTraffic="true"',
-  );
-  if (!manifest.includes('android:networkSecurityConfig=')) {
-    manifest = manifest.replace(
-      'android:usesCleartextTraffic="true"',
-      'android:usesCleartextTraffic="true"\n        android:networkSecurityConfig="@xml/network_security_config"',
-    );
-  }
-}
+// Remove any pre-existing or duplicate occurrences so each attribute is declared exactly once
+manifest = manifest.replace(/\s*android:usesCleartextTraffic="[^"]*"/g, '');
+manifest = manifest.replace(/\s*android:networkSecurityConfig="[^"]*"/g, '');
+
+manifest = manifest.replace(
+  /<application\b/,
+  '<application\n        android:usesCleartextTraffic="true"\n        android:networkSecurityConfig="@xml/network_security_config"',
+);
 
 const requiredPermissions = [
   'android.permission.INTERNET',
