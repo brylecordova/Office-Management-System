@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { apiRequest } from '../api.ts';
 import type { AccountType, CompanySettings, EffectivePermissions, UserPublic } from '../types.ts';
-import { getServerUrl } from '../utils/serverConfig.ts';
+import { getServerUrl, isNativeApp } from '../utils/serverConfig.ts';
 import { ServerConfigModal } from './SettingsConfigModule.tsx';
 import { FieldFeedback, InlineAlert, SafeImage } from './UiPrimitives.tsx';
 
@@ -29,6 +29,7 @@ export function LoginView({
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const nativeApp = isNativeApp();
   const [configOpen, setConfigOpen] = useState(false);
   const [serverUrl, setLocalServerUrl] = useState(() => getServerUrl());
 
@@ -92,14 +93,16 @@ export function LoginView({
           >
             News Portal
           </button>
-          <button
-            type="button"
-            onClick={() => setConfigOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-blue-700 whitespace-nowrap"
-          >
-            <i className="fa-solid fa-gear text-[11px]" aria-hidden="true" />
-            <span className="hidden sm:inline">Config</span>
-          </button>
+          {nativeApp && (
+            <button
+              type="button"
+              onClick={() => setConfigOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-blue-700 whitespace-nowrap"
+            >
+              <i className="fa-solid fa-gear text-[11px]" aria-hidden="true" />
+              <span className="hidden sm:inline">Config</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -224,33 +227,37 @@ export function LoginView({
                   News Portal
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setConfigOpen(true)}
-                className="w-full pt-2 mt-1 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500 hover:text-blue-700 transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <i className="fa-solid fa-server text-[10px]" aria-hidden="true" />
-                  <span className="truncate font-mono">
-                    {serverUrl || 'Default (Same Origin)'}
+              {nativeApp && (
+                <button
+                  type="button"
+                  onClick={() => setConfigOpen(true)}
+                  className="w-full pt-2 mt-1 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500 hover:text-blue-700 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <i className="fa-solid fa-server text-[10px]" aria-hidden="true" />
+                    <span className="truncate font-mono">
+                      {serverUrl || 'Not configured'}
+                    </span>
                   </span>
-                </span>
-                <span className="font-medium text-blue-700 shrink-0">Configure</span>
-              </button>
+                  <span className="font-medium text-blue-700 shrink-0">Configure</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
       </main>
 
-      <ServerConfigModal
-        open={configOpen}
-        onClose={() => setConfigOpen(false)}
-        onSaved={(nextUrl) => {
-          setLocalServerUrl(nextUrl);
-          setError('');
-          onServerConfigChanged?.(nextUrl);
-        }}
-      />
+      {nativeApp && (
+        <ServerConfigModal
+          open={configOpen}
+          onClose={() => setConfigOpen(false)}
+          onSaved={(nextUrl) => {
+            setLocalServerUrl(nextUrl);
+            setError('');
+            onServerConfigChanged?.(nextUrl);
+          }}
+        />
+      )}
     </div>
   );
 }

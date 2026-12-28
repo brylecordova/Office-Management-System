@@ -35,7 +35,7 @@ java -version # For Android builds, should print 21.x.x
 - **Chat & Notices** — General and direct-message channels over WebSocket with unread badges, replies, and tagged request links.
 - **Deep-Link Navigation & Highlight** — Clicking notifications, dashboard shortcuts, or tagged request cards navigates directly to the record and highlights it with a blink-and-glow pulse.
 - **Security & Clock-Drift Protection** — `scrypt` password hashing, role-based module permissions, and automatic lockout when a client's system clock drifts past the configured threshold.
-- **Android Mobile App (Capacitor)** — Full feature parity packaged as an Android `.apk` with live local push notifications, optional FCM background push, and in-app server address configuration (**Settings → Config**).
+- **Android Mobile App (Capacitor)** — Full feature parity packaged as an Android `.apk` with live local push notifications, optional FCM background push, and in-app server address configuration (**Settings → Config**, available only inside the mobile app).
 
 ---
 

@@ -57,7 +57,7 @@ export function normalizeServerUrl(raw: string): ServerUrlValidation {
 }
 
 export function getServerUrl(): string {
-  if (typeof window === 'undefined') return '';
+  if (typeof window === 'undefined' || !isNativeApp()) return '';
   try {
     const saved = window.localStorage.getItem(SERVER_URL_STORAGE_KEY) || '';
     const check = normalizeServerUrl(saved);
@@ -68,6 +68,9 @@ export function getServerUrl(): string {
 }
 
 export function setServerUrl(raw: string): ServerUrlValidation {
+  if (!isNativeApp()) {
+    return { ok: false, error: 'Server connection configuration is only available in the mobile app.' };
+  }
   const check = normalizeServerUrl(raw);
   if (!check.ok) return check;
   if (typeof window !== 'undefined') {

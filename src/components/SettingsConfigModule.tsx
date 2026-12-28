@@ -273,6 +273,7 @@ export function ServerConfigModal({
   onClose: () => void;
   onSaved?: (nextUrl: string) => void;
 }) {
+  if (!isNativeApp()) return null;
   return (
     <Modal
       open={open}
@@ -303,12 +304,14 @@ export function SettingsConfigModule({
   onServerUrlChanged: (nextUrl: string, changed: boolean) => void;
   onNotifyToast: (tone: 'success' | 'error' | 'warning' | 'info', message: string) => void;
 }) {
-  const [subTab, setSubTab] = useState<'config' | 'notifications'>('config');
+  const native = isNativeApp();
+  const [subTab, setSubTab] = useState<'config' | 'notifications'>(() =>
+    native ? 'config' : 'notifications',
+  );
   const [pushEnabled, setPushEnabled] = useState<boolean>(() => isPushAlertsEnabled());
   const [permState, setPermState] = useState<NotificationPermissionState>('prompt');
   const [requesting, setRequesting] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
-  const native = isNativeApp();
   const fcmToken = getRegisteredFcmToken();
 
   const refreshPermission = useCallback(async () => {
@@ -364,28 +367,32 @@ export function SettingsConfigModule({
       <div>
         <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">Settings</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Configure your server connection address and device notification preferences.
+          {native
+            ? 'Configure your server connection address and device notification preferences.'
+            : 'Manage your notification and voice alert preferences.'}
         </p>
       </div>
 
       <div className="flex items-center gap-1 border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => setSubTab('config')}
-          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-2 ${
-            subTab === 'config'
-              ? 'border-blue-700 text-blue-700'
-              : 'border-transparent text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <i className="fa-solid fa-sliders text-xs" aria-hidden="true" />
-          Config
-        </button>
+        {native && (
+          <button
+            type="button"
+            onClick={() => setSubTab('config')}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-2 ${
+              subTab === 'config'
+                ? 'border-blue-700 text-blue-700'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <i className="fa-solid fa-sliders text-xs" aria-hidden="true" />
+            Config
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setSubTab('notifications')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-2 ${
-            subTab === 'notifications'
+            !native || subTab === 'notifications'
               ? 'border-blue-700 text-blue-700'
               : 'border-transparent text-slate-600 hover:text-slate-900'
           }`}
@@ -395,7 +402,7 @@ export function SettingsConfigModule({
         </button>
       </div>
 
-      {subTab === 'config' ? (
+      {native && subTab === 'config' ? (
         <div className="grid gap-6 xl:grid-cols-12 items-start">
           <section className="xl:col-span-7 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
             <div>
