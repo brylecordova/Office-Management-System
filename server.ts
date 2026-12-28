@@ -394,12 +394,11 @@ async function startServer(): Promise<void> {
 
   const app = express();
   app.set('trust proxy', true);
-  app.use(express.json({ limit: '18mb' }));
 
-  // Allow mobile WebView origins (Capacitor Android/iOS) and explicit configured origins
+  // Allow mobile WebView origins (Capacitor Android/iOS), localhost with any port, and explicit configured origins
   const configuredOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
   const allowedMobileOrigins = new Set([
     'http://localhost',
@@ -410,15 +409,32 @@ async function startServer(): Promise<void> {
     'ionic://localhost',
     ...configuredOrigins,
   ]);
+  const isAllowedOrigin = (origin: string): boolean => {
+    const normalized = origin.replace(/\/+$/, '');
+    if (allowedMobileOrigins.has(normalized)) return true;
+    try {
+      const parsed = new URL(normalized);
+      if (parsed.protocol === 'capacitor:' || parsed.protocol === 'ionic:') return true;
+      if (
+        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+      ) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  };
   app.use((req, res, next) => {
     const origin = req.headers.origin;
-    if (origin && allowedMobileOrigins.has(origin)) {
+    if (origin && isAllowedOrigin(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Authorization,Content-Type,X-Client-Time,X-File-Name,X-App-Version,X-Release-Notes',
+        'Accept,Authorization,Cache-Control,Content-Type,Pragma,X-Client-Time,X-File-Name,X-App-Version,X-Release-Notes',
       );
       if (req.headers['access-control-request-private-network'] === 'true') {
         res.setHeader('Access-Control-Allow-Private-Network', 'true');
@@ -430,6 +446,8 @@ async function startServer(): Promise<void> {
     }
     next();
   });
+
+  app.use(express.json({ limit: '18mb' }));
 
   // Serve uploaded files safely with path traversal prevention
   app.get('/api/uploads/:filename', (req, res) => {
